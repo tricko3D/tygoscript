@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+. ./env.sh
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+./host/build
+./tygo check examples/main.tg
+./tygo run examples/main.tg
+(
+  cd examples
+  ../tygo test
+  ../tygo bench
+)
+go test -run '^$' -bench Tier -benchtime=10x
+python3 benchmarks/run.py

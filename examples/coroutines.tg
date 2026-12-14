@@ -1,0 +1,30 @@
+function testSelection() {
+  let data = channel<i64>(0);
+  let status = channel<string>(1);
+  let skipped = select {
+    case let n = recv(data) => n,
+    default => -1,
+  };
+  assert(skipped == -1);
+  let queued = select {
+    case send(status, "ready") => true,
+    case let n = recv(data) => false,
+  };
+  assert(queued);
+  let received = select {
+    case let n = recv(data) => n,
+    case let word = recv(status) => len(word),
+  };
+  assert(received == 5);
+  let sendValue = fn(v: i64) {
+    send(data, v);
+    close(data);
+  };
+  coro sendValue(21);
+  let twice = select {
+    case let v = receive(data) => (v ?? 0) * 2,
+    case send(data, 7) => 0,
+  };
+  assert(twice == 42);
+  assert((receive(data) ?? 123) == 123);
+}

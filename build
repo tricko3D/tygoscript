@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+export GOCACHE="${TMPDIR:-/tmp}/tygo-go"
+go build -o tygo .

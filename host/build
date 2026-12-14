@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+. ./env.sh
+./build
+go build -buildmode=c-shared -ldflags '-extldflags "-Wl,-install_name,@rpath/libtygo.dylib"' -o host/libtygo.dylib .
+build_host() {
+    clang -I. -Wall -Wextra -Werror -pthread "$1" -Lhost -ltygo -Wl,-rpath,@loader_path -o "$2"
+    "$2"
+}
+build_host host/main.c ./host/example
+clang -dynamiclib -Wall -Wextra -Werror host/plugin.c -o host/plugin.dylib
+./tygo run host/plugin.tg
+build_host host/advanced.c ./host/advanced

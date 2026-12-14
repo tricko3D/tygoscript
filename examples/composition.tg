@@ -1,0 +1,94 @@
+interface Meter {
+  get value(): i64;
+  increment(by: i64): i64;
+}
+
+class Bounded implements Meter {
+  private current: i64;
+  protected limit: i64;
+
+  constructor(initial: i64, limit: i64) {
+    this.limit = limit;
+    if (initial > limit) {
+      this.current = limit;
+    } else {
+      this.current = initial;
+    }
+  }
+
+  get value(): i64 { return this.current; }
+
+  set value(n: i64) {
+    if (n > this.limit) {
+      this.current = this.limit;
+    } else {
+      this.current = n;
+    }
+  }
+
+  increment(by: i64): i64 {
+    this.value += by;
+    return this.value;
+  }
+}
+
+struct Reading<T> { timestamp: i64; value: T; }
+struct Pair<A, B> { first: A; second: B; }
+
+function sample<T extends Meter>(meter: T, stamp: i64): Reading<i64> {
+  return Reading<i64>(stamp, meter.value);
+}
+
+function adjust(meter: Meter, by: i64): i64 {
+  return meter.increment(by);
+}
+
+function mapPair<A, B>(pair: Pair<A, A>, f: (a: A, b: A) => B): B {
+  return f(pair.first, pair.second);
+}
+
+function testComposition() {
+  let obj = new Bounded(2, 10);
+  assert(adjust(obj, 3) == 5);
+  let snapshot = sample(obj, 42);
+  obj.value = 25;
+  assert(obj.value == 10);
+  let { timestamp, value: recorded } = snapshot;
+  assert(recorded == 5 && timestamp == 42);
+  let f = (a: i64, b: i64) => a * b + recorded;
+  assert(mapPair(Pair<i64, i64>(3, 5), f) == 20);
+  let maybe: Bounded? = Some(obj);
+  assert((maybe?.increment(1) ?? 0) == 10);
+  maybe = None;
+  assert((maybe?.value ?? -1) == -1);
+}
+
+function decode(x: Result<Reading<i64>?, string>): i64 {
+  return match (x) {
+    Ok(Some({ timestamp, value })) if timestamp > 0 => value,
+    Ok(Some(_)) => -2,
+    Ok(None) => 0,
+    Err(_) => -1,
+  };
+}
+
+function testNestedMatch() {
+  assert(decode(Ok(Some(Reading<i64>(1, 99)))) == 99);
+  assert(decode(Ok(None)) == 0);
+  assert(decode(Err("expired")) == -1);
+  assert(decode(Ok(Some(Reading<i64>(-4, 99)))) == -2);
+}
+
+function testLoopControl() {
+  let values = array<i64>(10);
+  for (let i = 0; i < 10; i++) {
+    values[i] = i * 2;
+  }
+  let sum = 0;
+  for (let j = 0; j < 10; j++) {
+    if (j == 7) { break; }
+    if (j % 2 == 0) { continue; }
+    sum += values[j];
+  }
+  assert(sum == 18);
+}

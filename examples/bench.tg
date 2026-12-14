@@ -1,0 +1,26 @@
+function kernel(n: i64): i64 {
+  let i = 0;
+  let s = 0;
+  while (i < n) {
+    s = s + i;
+    i = i + 1;
+  }
+  return s;
+}
+function compute(q: Channel<i64>) { send(q, kernel(50000000)); }
+function benchSerial(): i64 {
+  let i = 0;
+  while (i < 8) {
+    kernel(10);
+    i = i + 1;
+  }
+  return kernel(50000000) + kernel(50000000) + kernel(50000000) + kernel(50000000);
+}
+function benchWithCoroutines(): i64 {
+  let q = channel<i64>(0);
+  coro compute(q);
+  coro compute(q);
+  coro compute(q);
+  coro compute(q);
+  return recv(q) + recv(q) + recv(q) + recv(q);
+}

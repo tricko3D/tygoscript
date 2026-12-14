@@ -1,0 +1,16 @@
+function sum(n: i64): i64 {
+  let i = 0;
+  let s = 0;
+  while (i < n) {
+    s = s + i;
+    i = i + 1;
+  }
+  return s;
+}
+function main() {
+  let i = 0;
+  while (i < 10) {
+    print(sum(100));
+    i = i + 1;
+  }
+}

@@ -1,0 +1,17 @@
+adaptive   4 warm       n= 8 median=   7.497 ms  MAD=  0.237 ms  user/wall=0.38
+array      4 warm       n= 8 median=  13.655 ms  MAD=  0.060 ms  user/wall=0.68
+channel    4 warm       n= 8 median=  24.952 ms  MAD=  0.257 ms  user/wall=0.81
+methods    4 warm       n= 8 median=  44.474 ms  MAD=  0.707 ms  user/wall=0.81
+option     4 warm       n= 8 median=  39.017 ms  MAD=  0.190 ms  user/wall=0.86
+start-1    4 cold       n=24 median=   8.750 ms  MAD=  0.472 ms  user/wall=0.36
+start-1    4 no-storage n=24 median=   8.995 ms  MAD=  0.656 ms  user/wall=0.38
+start-1    4 warm       n=24 median=   8.550 ms  MAD=  0.720 ms  user/wall=0.38
+start-80   4 cold       n=24 median=  13.250 ms  MAD=  0.831 ms  user/wall=0.36
+start-80   4 no-storage n=24 median=  12.257 ms  MAD=  0.888 ms  user/wall=0.38
+start-80   4 warm       n=24 median=  12.158 ms  MAD=  0.636 ms  user/wall=0.37
+sum        1 parallel   n= 8 median= 268.834 ms  MAD= 42.099 ms  user/wall=0.97
+sum        1 serial     n= 8 median= 297.987 ms  MAD= 23.360 ms  user/wall=0.97
+sum        2 parallel   n= 8 median= 118.864 ms  MAD=  9.341 ms  user/wall=1.80
+sum        2 serial     n= 8 median= 264.836 ms  MAD= 12.501 ms  user/wall=0.96
+sum        4 parallel   n= 8 median=  71.320 ms  MAD=  7.326 ms  user/wall=3.19
+sum        4 serial     n= 8 median= 289.962 ms  MAD=  9.862 ms  user/wall=0.97

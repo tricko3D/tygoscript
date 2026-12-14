@@ -1,0 +1,59 @@
+70aa651d1c811c709340f3ba5a425b77ea36cfc69c0ce2680aaa09496a86754d  docs/audit/baseline.tar.gz
+Mon Dec 14 09:21:17 UTC 2026
+go version go1.25.6 darwin/arm64
+ProductName:		macOS
+ProductVersion:		15.5
+BuildVersion:		24F74
+arm64
+Apple clang version 17.0.0 (clang-1700.0.13.5)
+Target: arm64-apple-darwin24.5.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
+Python 3.14.2
+ok  	tygo	0.547s
+# tygo.test
+ld: warning: '/private/var/folders/c4/skvr25bs6ll7g9329hwwjx0r0000gn/T/tygo-audit.7IKHrt/cache/go-link-3032420753/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+ok  	tygo	1.737s
+42
+42
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+PASS testChannels 3.181208ms
+PASS testConversions 938.75µs
+PASS testFunctions 1.197333ms
+PASS testImports 459.875µs
+PASS testLayout 744.917µs
+PASS testLibrary 372.417µs
+PASS testNumbers 312.375µs
+PASS testObjects 937.959µs
+PASS testOptions 779.042µs
+PASS testUnion 243.542µs
+benchSerial 367.036542ms 4999999900000000
+benchWithCoroutines 119.062833ms 4999999900000000
+goos: darwin
+goarch: arm64
+pkg: tygo
+cpu: Apple M4
+BenchmarkTier/0-10  	      10	  35019038 ns/op
+BenchmarkTier/1-10  	      10	  21623496 ns/op
+PASS
+ok  	tygo	1.000s
+1 workers, median process 980.19 ms, user/wall 0.91
+benchSerial 534.344375ms 4999999900000000
+benchWithCoroutines 427.396875ms 4999999900000000
+2 workers, median process 547.89 ms, user/wall 1.31
+benchSerial 359.097ms 4999999900000000
+benchWithCoroutines 177.780625ms 4999999900000000
+4 workers, median process 442.48 ms, user/wall 1.55
+benchSerial 345.4615ms 4999999900000000
+benchWithCoroutines 88.896834ms 4999999900000000
+tiny median startup through exit, cold 9.76 ms, warm 8.77 ms
+many median startup through exit, cold 52.60 ms, warm 39.30 ms

@@ -1,0 +1,39 @@
+struct Point { x: f32; y: f32; }
+struct Particle { tag: i8; position: Point; score: f64; count: u16; }
+struct Tiny { value: i8; }
+
+native product(a: i64, b: i64): i64 from "./host/plugin.dylib" "product";
+native blend(weight: f32, count: i32, offset: f64): f32 from "./host/plugin.dylib" "blend";
+native invert(flag: bool): bool from "./host/plugin.dylib" "invert";
+native flip(n: i8): i8 from "./host/plugin.dylib" "flip";
+native high(): u64 from "./host/plugin.dylib" "unsigned_high";
+native avg(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: f64, h: f64, i: f64): f64 from "./host/plugin.dylib" "average";
+native tail(text: string): string from "./host/plugin.dylib" "tail";
+native storeValue(n: i64): void from "./host/plugin.dylib" "record_value";
+native readValue(): i64 from "./host/plugin.dylib" "read_value";
+native scale(p: Point, k: f32): Point from "./host/plugin.dylib" "scale";
+native increment(t: Tiny): Tiny from "./host/plugin.dylib" "increment";
+native advance(p: Particle, step: Point): Particle from "./host/plugin.dylib" "advance";
+native particleSize(): u64 from "./host/plugin.dylib" "particle_size";
+
+function main() {
+  assert(product(6, 7) == 42);
+  assert(blend(1.5, 4, 0.25) == 6.25);
+  assert(invert(false) && !invert(true));
+  assert(flip(23) == -23);
+  assert(high() == 18446744073709551615);
+  assert(avg(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0) == 5.0);
+  assert(tail("abc") == "bc");
+  storeValue(42);
+  assert(readValue() == 42);
+  let p = Point(2.0, 3.0);
+  let q = scale(p, 4.0);
+  assert(p.x == 2.0 && q.y == 12.0);
+  assert(increment(Tiny(-3)).value == -2);
+  assert(particleSize() == u64(sizeOf<Particle>()));
+  let src = Particle(-1, p, 4.5, 7);
+  let dst = advance(src, q);
+  assert(src.position.x == 2.0 && dst.position.x == 10.0 && dst.position.y == 15.0);
+  assert(dst.score == 4.75 && dst.count == 8 && dst.tag == -1);
+  print(product(6, 7));
+}

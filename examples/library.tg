@@ -1,0 +1,8 @@
+import { sqrt } from "std/math";
+import { quote } from "std/json";
+import { readFile } from "std/fs";
+function testLibrary() {
+  assert(sqrt(49.0) == 7.0);
+  assert(quote("hello") == "\"hello\"");
+  assert(match (readFile("tygo.toml")) { Ok(s) => len(s) > 0, Err(e) => false });
+}

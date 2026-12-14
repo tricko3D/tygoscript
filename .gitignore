@@ -1,0 +1,5 @@
+/tygo
+/host/libtygo.h
+/host/*.dylib
+/host/example
+/host/advanced

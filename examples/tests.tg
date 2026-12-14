@@ -1,0 +1,127 @@
+struct Point { x: i64; y: i64; }
+interface Named { x: i64; }
+class Base { x: i64; }
+class Child extends Base { y: i64; }
+function first(p: Named): i64 { return p.x; }
+function identity<T>(v: T): T { return v; }
+function testObjects() {
+  let a = Point(1, 2);
+  let b = identity(a);
+  b.x = 5;
+  assert(first(a) == 1);
+  let c = new Child(3, 4);
+  let d: Base = c;
+  d.x = 7;
+  assert(first(c) == 7);
+  assert(identity<string>("a") + "b" == "ab");
+}
+function checked(x: i64): Result<i64,string> {
+  if (x < 0) { return Err("negative"); }
+  return Ok(x);
+}
+function next(x: i64): Result<i64,string> {
+  let n = checked(x)?;
+  return Ok(n + 1);
+}
+function testOptions() {
+  let a: Point? = None;
+  assert((a?.x ?? 3) == 3);
+  a = Some(Point(9, 1));
+  assert((a?.x ?? 0) == 9);
+  let b = match (next(4)) { Ok(v) if v > 1 => v, Ok(other) => 0, Err(e) => -1 };
+  assert(b == 5);
+  assert(match (next(-2)) { Ok(v) => false, Err(e) => e == "negative" });
+}
+function worker(q: Channel<i64>, a: Atomic) {
+  send(q, add(a, 1));
+}
+function testChannels() {
+  let q = channel<i64>(0);
+  let a = atomic();
+  let i = 0;
+  while (i < 500) {
+    coro worker(q, a);
+    i = i + 1;
+  }
+  gc();
+  let s = 0;
+  while (i > 0) {
+    s = s + recv(q);
+    i = i - 1;
+  }
+  assert(s == 125250);
+  let b = channel<i64>(1);
+  send(b, 23);
+  assert(select(q, b) == 23);
+}
+function testNumbers() {
+  let n: number = 9223372036854775807;
+  n = n + 1;
+  assert(n == 9223372036854775808.0);
+  let x: u8 = 255;
+  x = x + 1;
+  assert(x == 0);
+  let y: i16 = 32767;
+  y = y + 1;
+  assert(y < 0);
+  let a = array<i64>(4);
+  put(a, 2, 55);
+  assert(at(a, 2) == 55);
+  let f: f32 = 1.5;
+  assert(f * 2 == 3.0);
+}
+class Shape {
+  width: i64;
+  area(): i64 { return this.width; }
+}
+class Square extends Shape {
+  area(): i64 { return this.width * this.width; }
+}
+function offset(x: i64): Fn<i64,i64> {
+  return fn(y: i64): i64 { return x + y; };
+}
+function twice(f: Fn<i64,i64>, x: i64): i64 { return f(f(x)); }
+function testFunctions() {
+  let s: Shape = new Square(6);
+  assert(s.area() == 36);
+  assert(twice(offset(4), 2) == 10);
+  assert(1.5 * 4.0 - 1.0 == 5.0);
+}
+function testUnion() {
+  let x: i64 | string = Right("abc");
+  assert(match (x) { Left(i) => i, Right(s) => len(s) } == 3);
+}
+struct Sample { flag: u8; x: i16; y: f64; }
+class Counter {
+  private n: i64;
+  public inc(): i64 { this.n = this.n + 1; return this.n; }
+}
+interface HasY { y: f64; }
+function getY(s: HasY): f64 { return s.y; }
+function testLayout() {
+  let a = array<Sample>(3);
+  let s = Sample(255, -12, 1.25);
+  put(a, 2, s);
+  s.x = 1;
+  let p = at(a, 2);
+  assert(p.x == -12);
+  assert(getY(p) == 1.25);
+  let c = Counter(41);
+  assert(c.inc() == 42);
+}
+class Amount {
+  private n: i64;
+  constructor(initial: i64) {
+    this.n = initial;
+    if (this.n < 0) { this.n = 0; }
+  }
+  value(): i64 { return this.n; }
+}
+function testConversions() {
+  let a = Amount(-3);
+  assert(a.value() == 0);
+  assert(i8(255) == i8(-1));
+  assert(f64(3) / 2.0 == 1.5);
+  assert(!false && true || 1 / 0 == 2);
+  assert(false && 1 / 0 == 2 || true);
+}

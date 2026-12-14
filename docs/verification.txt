@@ -1,0 +1,47 @@
+ok  	tygo	0.545s
+# tygo.test
+ld: warning: '/private/var/folders/c4/skvr25bs6ll7g9329hwwjx0r0000gn/T/go-link-2937091566/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+ok  	tygo	1.694s
+42
+42
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+PASS testChannels 3.381166ms
+PASS testConversions 350.75µs
+PASS testFunctions 433.375µs
+PASS testImports 167.209µs
+PASS testLayout 273.208µs
+PASS testLibrary 128.875µs
+PASS testNumbers 128.583µs
+PASS testObjects 350.583µs
+PASS testOptions 300.791µs
+PASS testUnion 90.625µs
+benchSerial 359.204ms 4999999900000000
+benchWithCoroutines 87.666208ms 4999999900000000
+goos: darwin
+goarch: arm64
+pkg: tygo
+cpu: Apple M4
+BenchmarkTier/0-10  	      10	  24691308 ns/op
+BenchmarkTier/1-10  	      10	  17598708 ns/op
+PASS
+ok  	tygo	0.715s
+1 workers, median process 717.46 ms, user/wall 1.00
+benchSerial 359.199833ms 4999999900000000
+benchWithCoroutines 348.127834ms 4999999900000000
+2 workers, median process 545.08 ms, user/wall 1.31
+benchSerial 358.794375ms 4999999900000000
+benchWithCoroutines 176.208083ms 4999999900000000
+4 workers, median process 455.03 ms, user/wall 1.57
+benchSerial 358.526917ms 4999999900000000
+benchWithCoroutines 88.764375ms 4999999900000000
+tiny median startup through exit, cold 8.34 ms, warm 7.62 ms
+many median startup through exit, cold 49.83 ms, warm 35.27 ms

@@ -1,0 +1,2 @@
+import { square } from "geometry";
+function testImports() { assert(square(7) == 49); }
