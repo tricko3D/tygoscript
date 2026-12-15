@@ -48,3 +48,43 @@ func TestConstructorRejections(t *testing.T) {
 		rejects(t, func() { compileSource(t, test.source) }, test.msg)
 	}
 }
+
+func TestConstructorLoopPaths(t *testing.T) {
+	isolate(t)
+	for _, body := range []string{
+		"if(skip){continue;} this.text=\"set\";",
+		"if(skip){this.text=\"set\";continue;}",
+		"if(skip){continue;} this.text=\"set\";continue;",
+		"if(skip){this.text=\"set\";continue;}else{continue;}",
+	} {
+		src := `class Message{text:string;constructor(skip:bool){
+		  for(let i=0;i<1;len(this.text)){i++;` + body + `}
+		  this.text="after";
+		}}`
+		rejects(t, func() { compileSource(t, src) }, "uninitialized field text")
+	}
+	m := compileSource(t, `
+	class Message{
+	  text:string;
+	  constructor(skip:bool) {
+	    for(let i=0;i<2;len(this.text)){
+	      i++;
+	      if(skip){this.text="continue";continue;}
+	      this.text="set";
+	    }
+	    this.text="after";
+	  }
+	}
+	struct Header{
+	  title:string;
+	  constructor(){for(this.title="initial";false;){}}
+	}
+	function main(){
+	  assert(Message(true).text=="after");
+	  assert(Message(false).text=="after");
+	  assert(Header().title=="initial");
+	}`)
+	for range 10 {
+		m.execute("main")
+	}
+}

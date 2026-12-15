@@ -14,6 +14,10 @@ import (
 	"unsafe"
 )
 
+const maxABIWords = 8192
+const maxABINodes = 65536
+const maxABIDepth = 128
+
 type binding struct {
 	target    unsafe.Pointer
 	signature string
@@ -41,32 +45,22 @@ var abiKinds = map[string]uint32{
 	"f32": C.TYGO_F32, "f64": C.TYGO_F64, "string": C.TYGO_STRING,
 }
 
-func (p *program) abi(t string) abiType {
+func (l layout) fitsABI() bool {
+	return l.native && l.stride <= maxABIWords*8 && l.nodes <= maxABINodes && l.depth <= maxABIDepth
+}
+
+func (p *program) abi(t string) (abiType, error) {
 	if kind, ok := abiKinds[t]; ok {
-		return abiType{kind: kind, typ: t, words: 1}
+		return abiType{kind: kind, typ: t, words: 1}, nil
 	}
 	if p.records[t].kind != "struct" {
-		panic("unsupported C ABI type " + t)
+		return abiType{}, fmt.Errorf("unsupported C ABI type %s", t)
 	}
 	l, fixed := p.packedLayout(t, map[string]bool{})
-	if !fixed || !abiCompatible(l) || l.stride > math.MaxUint32 {
-		panic("unsupported C ABI record " + t)
+	if !fixed || !l.fitsABI() {
+		return abiType{}, fmt.Errorf("unsupported C ABI record %s", t)
 	}
-	return abiType{C.TYGO_RECORD, t, l, (l.stride + 7) / 8}
-}
-func abiCompatible(l layout) bool {
-	if len(l.columns) == 0 {
-		return integer(l.typ) || floating(l.typ) || l.typ == "bool"
-	}
-	if is(l.typ, "Option") {
-		return false
-	}
-	for _, c := range l.columns {
-		if !abiCompatible(c.value) {
-			return false
-		}
-	}
-	return true
+	return abiType{C.TYGO_RECORD, t, l, (l.stride + 7) / 8}, nil
 }
 func descriptor(dst []uint32, l layout) []uint32 {
 	if len(l.columns) == 0 {
@@ -88,14 +82,26 @@ func (a abiType) describe(dst []uint32) []uint32 {
 	return append(dst, a.kind)
 }
 func (p *program) bindNative(name string, d decl) {
-	f := &foreign{library: d.library, symbol: d.symbol, result: p.abi(d.ret)}
+	resolve := func(t string) abiType {
+		a, err := p.abi(t)
+		if err != nil {
+			d.at.Fail(err.Error())
+		}
+		return a
+	}
+	f := &foreign{library: d.library, symbol: d.symbol, result: resolve(d.ret)}
 	desc := f.result.describe(nil)
+	nodes := f.result.format.nodes
 	var params []string
 	if len(d.params) > 4096 {
 		d.at.Fail("too many native parameters")
 	}
 	for _, param := range d.params {
-		t := p.abi(param.t)
+		t := resolve(param.t)
+		nodes += t.format.nodes
+		if t.words+f.words+f.result.words > maxABIWords || nodes > maxABINodes {
+			d.at.Fail("native call exceeds by-value ABI limit")
+		}
 		desc = t.describe(desc)
 		f.args = append(f.args, t)
 		f.words += t.words

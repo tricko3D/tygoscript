@@ -1,7 +1,10 @@
 {
-  "geometry": {
-    "Version": "1.0.0",
-    "Revision": "",
-    "Digest": "16a39738ddfaec22af00bba4abaff20b25ecfbae36a842c782ed7db65e874262"
+  "format": 1,
+  "packages": {
+    "geometry": {
+      "version": "1.0.0",
+      "source": "path+lib",
+      "digest": "e7f8535b35ed97c40c30d4e70f48a8bdf0dd86c310ac45aaca477212a44a5732"
+    }
   }
 }

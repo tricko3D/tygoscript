@@ -1,0 +1,14 @@
+16384 bodies x 32 ticks = 524288 updates, reference checksum 23330419247
+source sha256 762e95574fae29c7b519053b296374a9fa0509bb6bedfa6f22c6ced3e59939f8
+packed_rows=off workers=1 tier=0    n= 9 median=2317.378 ms  MAD= 41.254 ms  user/wall=0.99
+packed_rows=off workers=1 tier=1    n= 9 median=2304.626 ms  MAD= 41.413 ms  user/wall=0.99
+packed_rows=off workers=1 tier=auto n= 9 median=2292.931 ms  MAD= 79.379 ms  user/wall=0.99
+packed_rows=off workers=4 tier=0    n= 9 median=2290.266 ms  MAD= 86.742 ms  user/wall=2.35
+packed_rows=off workers=4 tier=1    n= 9 median=2301.635 ms  MAD=142.497 ms  user/wall=2.25
+packed_rows=off workers=4 tier=auto n= 9 median=2333.424 ms  MAD= 84.498 ms  user/wall=2.29
+packed_rows=on  workers=1 tier=0    n= 9 median= 356.087 ms  MAD=  9.126 ms  user/wall=0.98
+packed_rows=on  workers=1 tier=1    n= 9 median=  11.699 ms  MAD=  1.395 ms  user/wall=0.60
+packed_rows=on  workers=1 tier=auto n= 9 median= 177.352 ms  MAD=  7.054 ms  user/wall=0.97
+packed_rows=on  workers=4 tier=0    n= 9 median= 332.380 ms  MAD=  3.285 ms  user/wall=2.32
+packed_rows=on  workers=4 tier=1    n= 9 median=   8.535 ms  MAD=  0.844 ms  user/wall=0.76
+packed_rows=on  workers=4 tier=auto n= 9 median= 160.320 ms  MAD=  1.606 ms  user/wall=2.30

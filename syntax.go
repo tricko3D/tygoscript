@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"hash"
 	"maps"
+	"os"
 	"slices"
+	"sync"
 	"tygo/internal/syntax"
 )
 
@@ -22,11 +24,13 @@ type decl struct {
 	at                    syntax.Pos
 	module, owner, access string
 	params                []field
+	captures              map[string]bool
 	ret                   string
 	generics              []field
 	inherited             map[string]string
 	body                  syntax.Block
 	native                bool
+	intrinsic             bool
 	synthetic             bool
 	abstract              bool
 	library, symbol       string
@@ -35,35 +39,39 @@ type sourceUnit struct {
 	module string
 	unit   syntax.Unit
 }
+type importedName struct{ module, file, name string }
 type symbol struct {
 	module, access string
 	at             syntax.Pos
 }
 type program struct {
+	layouts      sync.Map
 	bindings     map[string]binding
 	sourceHash   hash.Hash
 	images       *codeCache
 	module       string
 	units        []sourceUnit
 	symbols      map[string]symbol
-	imports      map[string]string
+	imports      map[importedName]string
 	dependencies map[string]map[string]bool
-	aliases      map[string]syntax.Type
+	aliases      map[string]syntax.Alias
+	aliasValues  map[string]string
 	expanding    map[string]bool
 	templates    map[string]syntax.Record
-	resolving    map[string]bool
+	declarations *recordBatch
 	constraints  map[string]string
 	defs         map[string]decl
 	records      map[string]record
 	funcs        map[string]*fn
+	building     int
 	native       map[string]*foreign
 }
 
 func newProgram() *program {
 	return &program{sourceHash: sha256.New(),
-		symbols: map[string]symbol{}, imports: map[string]string{}, dependencies: map[string]map[string]bool{},
-		aliases: map[string]syntax.Type{}, expanding: map[string]bool{},
-		templates: map[string]syntax.Record{}, resolving: map[string]bool{}, constraints: map[string]string{},
+		symbols: map[string]symbol{}, imports: map[importedName]string{}, dependencies: map[string]map[string]bool{},
+		aliases: map[string]syntax.Alias{}, aliasValues: map[string]string{}, expanding: map[string]bool{},
+		templates: map[string]syntax.Record{}, constraints: map[string]string{},
 		defs: map[string]decl{}, records: map[string]record{}, funcs: map[string]*fn{}, native: map[string]*foreign{},
 	}
 }
@@ -90,24 +98,17 @@ func (p *program) declare(module, name, access string, at syntax.Pos) string {
 	p.symbols[key] = symbol{module, access, at}
 	return key
 }
-func (p *program) resolveName(module, name string) string {
-	key := qualify(module, name)
-	if _, ok := p.symbols[key]; ok {
-		return key
-	}
-	if target, ok := p.imports[key]; ok {
+func (p *program) resolveName(module, name string, at syntax.Pos) string {
+	if target, ok := p.imports[importedName{module, at.File, name}]; ok {
 		return target
 	}
-	if module == "" {
-		return name
-	}
-	return key
+	return qualify(module, name)
 }
 func (p *program) declareUnits() {
 	for _, source := range p.units {
 		u, mod := source.unit, source.module
 		for _, a := range u.Aliases {
-			p.aliases[p.declare(mod, a.Name, a.Access, a.Pos)] = a.Type
+			p.aliases[p.declare(mod, a.Name, a.Access, a.Pos)] = a
 		}
 		for _, r := range u.Records {
 			p.templates[p.declare(mod, r.Name, r.Access, r.Pos)] = r
@@ -118,15 +119,18 @@ func (p *program) declareUnits() {
 	}
 	for _, source := range p.units {
 		for _, item := range source.unit.Imports {
-			local := qualify(source.module, item.Alias)
-			if _, exists := p.symbols[local]; exists || p.imports[local] != "" {
+			local := importedName{source.module, item.File, item.Alias}
+			if primitive(item.Alias) || builtinArity(item.Alias) != 0 || item.Alias == "void" {
+				item.Fail("reserved type " + item.Alias)
+			}
+			if _, exists := p.symbols[qualify(source.module, item.Alias)]; exists || p.imports[local] != "" {
 				item.Fail("duplicate imported name " + item.Alias)
 			}
-			if lib, ok := library[item.Name]; ok && lib.module == item.Module {
-				p.imports[local] = "@" + item.Name
+			target := qualify(item.Module, item.Name)
+			if p.includeLibrary(item.Module, target) {
+				p.imports[local] = target
 				continue
 			}
-			target := qualify(item.Module, item.Name)
 			def := p.symbols[target]
 			if item.Module == "" || def.access != "export" || !p.dependencies[source.module][item.Module] {
 				item.Fail("missing export " + item.Name + " from " + item.Module)
@@ -136,12 +140,13 @@ func (p *program) declareUnits() {
 	}
 	for _, key := range slices.Sorted(maps.Keys(p.aliases)) {
 		a := p.aliases[key]
-		p.resolveType(p.symbols[key].module, a, nil)
+		args := p.genericPlaceholders(key, p.symbols[key].module, a.Generics, nil)
+		p.validationCases(args, a.Pos, func(types []string) { p.instantiateAlias(key, types, a.Pos) })
 	}
 	for _, key := range slices.Sorted(maps.Keys(p.templates)) {
 		r := p.templates[key]
 		args := p.genericPlaceholders(key, p.symbols[key].module, r.Generics, nil)
-		p.instantiateRecord(key, args, r.Pos)
+		p.validationCases(args, r.Pos, func(types []string) { p.instantiateRecord(key, types, r.Pos) })
 	}
 	for _, source := range p.units {
 		for _, f := range source.unit.Functions {
@@ -185,21 +190,22 @@ func (p *program) signature(key, module, owner string, f syntax.Function, bindin
 }
 func (p *program) genericPlaceholders(key, mod string, list []syntax.Param, parent map[string]string) []string {
 	var params []string
-	names := map[string]bool{}
+	scope := make(map[string]string, len(parent)+len(list))
+	maps.Copy(scope, parent)
 	for i, g := range list {
-		if names[g.Name] || parent[g.Name] != "" || primitive(g.Name) || builtinArity(g.Name) != 0 || g.Name == "void" {
+		if scope[g.Name] != "" || primitive(g.Name) || builtinArity(g.Name) != 0 || g.Name == "void" {
 			g.Fail("invalid type parameter " + g.Name)
 		}
-		names[g.Name] = true
 		id := fmt.Sprintf("$%x.%d", key, i)
 		constraint := ""
 		if g.Type.Name != "" {
-			constraint = p.resolveType(mod, g.Type, parent)
-			if p.records[constraint].kind != "interface" {
-				g.Fail("constraint requires interface")
+			constraint = p.resolveType(mod, g.Type, scope)
+			if p.records[constraint].kind != "interface" && len(numericTypes(constraint)) == 0 {
+				g.Fail("constraint requires interface or numeric types")
 			}
 		}
 		p.constraints[id] = constraint
+		scope[g.Name] = id
 		params = append(params, id)
 	}
 	return params
@@ -208,30 +214,51 @@ func (p *program) check() {
 	p.declareUnits()
 	p.validateRecords()
 	done := map[string]bool{}
-	for len(done) < len(p.defs) {
+	for round := 0; ; round++ {
+		if round > 128 {
+			panic("method specialization limit")
+		}
+		started := len(p.funcs)
 		for _, n := range slices.Sorted(maps.Keys(p.defs)) {
 			if done[n] {
 				continue
 			}
 			done[n] = true
 			d := p.defs[n]
-			if d.abstract {
+			if d.abstract || p.numericTemplate(d.owner) {
 				continue
 			}
 			if d.native {
 				p.bindNative(n, d)
-				continue
 			}
 			args := make([]string, len(d.generics))
 			for i, g := range d.generics {
 				args[i] = g.t
 			}
-			p.build(n, args)
+			p.validationCases(args, d.at, func(types []string) { p.build(n, types) })
+		}
+		p.linkMethods()
+		if len(done) == len(p.defs) && len(p.funcs) == started {
+			break
 		}
 	}
 	p.validateRecords()
-	for _, key := range slices.Sorted(maps.Keys(p.funcs)) {
+	keys := slices.Sorted(maps.Keys(p.funcs))
+	for _, key := range keys {
 		p.funcs[key].verify(p)
+	}
+	rows := os.Getenv("TYGO_PACKED_ROWS")
+	if rows != "" && rows != "on" && rows != "off" {
+		panic("TYGO_PACKED_ROWS must be on or off")
+	}
+	for _, key := range keys {
+		f := p.funcs[key]
+		if p.narrowReferences(f) {
+			f.verify(p)
+		}
+		if p.scalarize(f, rows != "off") {
+			f.verify(p)
+		}
 	}
 	p.link()
 }
@@ -244,20 +271,29 @@ func (p *program) close() {
 		p.images = nil
 	}
 }
-func lex(src string) []string {
-	ts := syntax.Tokens("<source>", src, false)
-	var out []string
-	for _, t := range ts {
-		if t.Text != "" {
-			out = append(out, t.Text)
+
+func (p *program) linkMethods() {
+	var candidates []string
+	for _, key := range slices.Sorted(maps.Keys(p.funcs)) {
+		f := p.funcs[key]
+		for _, o := range f.ops {
+			if len(o.typeArgs) == 0 {
+				continue
+			}
+			if candidates == nil {
+				candidates = slices.Sorted(maps.Keys(p.records))
+			}
+			receiver := p.underlying(f.types[o.a])
+			for _, t := range candidates {
+				if p.records[t].kind == "interface" || p.numericTemplate(t) || !p.assignable(t, receiver) {
+					continue
+				}
+				target := p.method(t, o.name)
+				if target == "" {
+					continue
+				}
+				p.build(target, o.typeArgs)
+			}
 		}
 	}
-	return out
 }
-
-type operation struct {
-	module, arg, result string
-	run                 func(val) val
-}
-
-var library = map[string]operation{}

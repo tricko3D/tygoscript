@@ -1,0 +1,35 @@
+simulation sha256 762e95574fae29c7b519053b296374a9fa0509bb6bedfa6f22c6ced3e59939f8 expected 23330419247
+adaptive sha256 88e2a4fda85b6158a1d8f1e41470da51b70cd651e9ae865f5c26d8ea0f5fb7a5 expected 1000000
+helper sha256 857577512962f74364bac1189e70d05dc4ab43b1933e8c803d05aa1ca3793e6d expected 333332833335500000
+short sha256 29c8b3cbae74db1f9aa28848c0931900cd34d42902420eb8d2ae31aa0336094b expected 9446080
+medium sha256 0bcee9643f19ec080460bc80cc6429b26d56d82b78037365c104841471ee7d4c expected 545039040
+adaptive   limit=   64 n=13 median=   8.621 ms  MAD=  0.313 ms
+adaptive   limit=  256 n=13 median=   8.538 ms  MAD=  0.266 ms
+adaptive   limit=  512 n=13 median=   8.546 ms  MAD=  0.268 ms
+adaptive   limit= 1024 n=13 median=   8.910 ms  MAD=  0.359 ms
+adaptive   limit= 4096 n=13 median=  10.584 ms  MAD=  0.369 ms
+adaptive   limit=65535 n=13 median=  38.206 ms  MAD=  0.498 ms
+helper     limit=   64 n=13 median=   8.814 ms  MAD=  1.094 ms
+helper     limit=  256 n=13 median=   8.011 ms  MAD=  0.128 ms
+helper     limit=  512 n=13 median=   8.051 ms  MAD=  0.274 ms
+helper     limit= 1024 n=13 median=   8.066 ms  MAD=  0.433 ms
+helper     limit= 4096 n=13 median=   9.850 ms  MAD=  0.420 ms
+helper     limit=65535 n=13 median=  28.625 ms  MAD=  0.952 ms
+medium     limit=   64 n=13 median=   9.631 ms  MAD=  0.671 ms
+medium     limit=  256 n=13 median=   9.718 ms  MAD=  0.578 ms
+medium     limit=  512 n=13 median=   9.348 ms  MAD=  0.464 ms
+medium     limit= 1024 n=13 median=   9.348 ms  MAD=  0.291 ms
+medium     limit= 4096 n=13 median=   9.707 ms  MAD=  0.264 ms
+medium     limit=65535 n=13 median=   8.617 ms  MAD=  0.234 ms
+short      limit=   64 n=13 median=   9.143 ms  MAD=  0.476 ms
+short      limit=  256 n=13 median=   9.008 ms  MAD=  0.519 ms
+short      limit=  512 n=13 median=   8.945 ms  MAD=  0.372 ms
+short      limit= 1024 n=13 median=   8.329 ms  MAD=  0.684 ms
+short      limit= 4096 n=13 median=   8.145 ms  MAD=  0.512 ms
+short      limit=65535 n=13 median=   8.333 ms  MAD=  0.519 ms
+simulation limit=   64 n=13 median=   7.837 ms  MAD=  0.263 ms
+simulation limit=  256 n=13 median=   8.200 ms  MAD=  0.242 ms
+simulation limit=  512 n=13 median=   9.079 ms  MAD=  0.764 ms
+simulation limit= 1024 n=13 median=   9.240 ms  MAD=  0.531 ms
+simulation limit= 4096 n=13 median=  12.415 ms  MAD=  0.228 ms
+simulation limit=65535 n=13 median= 158.232 ms  MAD=  1.325 ms

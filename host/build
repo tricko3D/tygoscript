@@ -1,13 +1,41 @@
 #!/bin/sh
 set -eu
 . ./env.sh
-./build
-go build -buildmode=c-shared -ldflags '-extldflags "-Wl,-install_name,@rpath/libtygo.dylib"' -o host/libtygo.dylib .
-build_host() {
-    clang -I. -Wall -Wextra -Werror -pthread "$1" -Lhost -ltygo -Wl,-rpath,@loader_path -o "$2"
-    "$2"
+output=${TYGO_BUILD_DIR:-.}
+mkdir -p "$output/host"
+case "$(go env GOARCH)" in
+  amd64) arch=x86_64 ;;
+  arm64) arch=arm64 ;;
+  *) echo "Unsupported macOS target" >&2; exit 1 ;;
+esac
+export CGO_ENABLED=1
+export CC="clang -arch $arch"
+build_library() {
+    go build "$@" -buildmode=c-shared -ldflags '-extldflags "-Wl,-install_name,@rpath/libtygo.dylib"' -o "$output/host/libtygo.dylib" .
 }
-build_host host/main.c ./host/example
-clang -dynamiclib -Wall -Wextra -Werror host/plugin.c -o host/plugin.dylib
-./tygo run host/plugin.tg
-build_host host/advanced.c ./host/advanced
+build_host() {
+    source=$1
+    program=$2
+    shift 2
+    clang -arch "$arch" -I. -Wall -Wextra -Werror -pthread "$@" "host/$source.c" -L"$output/host" -ltygo -Wl,-rpath,@loader_path -o "$output/host/$program"
+    "$output/host/$program"
+}
+check_host() {
+    if [ "${TYGO_HOST_CHECK:-}" = sanitize ]; then
+        build_host "$1" "$2" -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all
+    else
+        build_host "$1" "$2" -O2
+    fi
+}
+case "${TYGO_HOST_CHECK:-}" in
+  race) export GORACE=halt_on_error=1; build_library -race ;;
+  sanitize|'') build_library ;;
+  *) echo "TYGO_HOST_CHECK accepts race or sanitize" >&2; exit 1 ;;
+esac
+go build -o "$output/tygo" .
+check_host main example
+clang -arch "$arch" -dynamiclib -Wall -Wextra -Werror host/plugin.c -o "$output/host/plugin.dylib"
+source_path="$PWD/host/plugin.tg"
+(cd "$output" && ./tygo run "$source_path")
+check_host advanced advanced
+check_host handles handles

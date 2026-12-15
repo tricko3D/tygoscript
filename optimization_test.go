@@ -201,3 +201,49 @@ func TestFloatingBranches(t *testing.T) {
 		}
 	}
 }
+
+func TestTransitiveElimination(t *testing.T) {
+	isolate(t)
+	m := compileSource(t, `
+	function main(x:i64):i64 {
+		let ignored=x*7+6;
+		let a:i8=-1;
+		let b:u8=255;
+		if (a<0 && b>0) {
+			return 6*7;
+		}
+		return x/0;
+	}
+	function folded(x:i64):i64 {
+		let a:i8=-1;
+		if (a>=0) {return x/0;}
+		let dead=(x+1)*3;
+		return 6*7;
+	}
+	function fault(x:i64):i64 { let dead=x/0; return 42; }
+	`)
+	for _, name := range []string{"main", "folded"} {
+		f := m.funcs[name]
+		for _, tier := range []policy{baseline, optimized} {
+			f.machine.policy = tier
+			if got := m.run(name, []val{intValue(1)}); got.bits != 42 {
+				t.Fatal(name, tier, got)
+			}
+		}
+	}
+	f := m.funcs["folded"].optimize()
+	if !f.verified {
+		t.Fatal("unverified optimization")
+	}
+	var live []opcode
+	for i, op := range f.ops {
+		if f.reachable[i] && op.k != "nop" {
+			live = append(live, op.k)
+		}
+	}
+	if fmt.Sprint(live) != "[jmp const return]" {
+		t.Fatal("retained dead code", live)
+	}
+	m.funcs["fault"].machine.policy = optimized
+	rejects(t, func() { m.run("fault", []val{intValue(1)}) }, "division by zero")
+}

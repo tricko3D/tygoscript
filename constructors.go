@@ -91,7 +91,7 @@ func (b *builder) checkReceiverUse() {
 		b.bad("this cannot escape a constructor")
 	}
 }
-func (b *builder) baseCall(member syntax.Member, x syntax.Call, launch bool) int {
+func (b *builder) baseCall(member syntax.Member, x syntax.Call, types []string, h string, launch bool) int {
 	base := b.records[b.owner].base
 	if base == "" || member.Optional || launch || member.Field == "constructor" {
 		b.bad("invalid super method call")
@@ -107,6 +107,7 @@ func (b *builder) baseCall(member syntax.Member, x syntax.Call, launch bool) int
 	if !ok {
 		b.bad("super requires this")
 	}
-	args := append([]int{v}, b.arguments(x.Args, d.params[1:])...)
-	return b.value(d.ret, op{k: "call", args: args, name: key})
+	d.params = d.params[1:]
+	args, types, result := b.inferCall(key, d, x.Args, types, h)
+	return b.value(result, op{k: "call", args: append([]int{v}, args...), name: b.build(key, types)})
 }

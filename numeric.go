@@ -37,13 +37,46 @@ func convert(from, to string, x val) val {
 	if to == "number" {
 		return val{ref: n}
 	}
-	if to == "f32" && integer(from) {
-		if from[0] == 'u' {
+	if to == "f32" {
+		if integer(from) && from[0] == 'u' {
 			return val{bits: uint64(math.Float32bits(float32(x.bits)))}
 		}
-		return val{bits: uint64(math.Float32bits(float32(int64(x.bits))))}
+		if exact, ok := n.(int64); ok {
+			return val{bits: uint64(math.Float32bits(float32(exact)))}
+		}
 	}
 	return val{bits: floatBits(to, real(n))}
+}
+
+func checkedInteger(from, to string, x val) val {
+	if from == "number" {
+		if exact, ok := x.ref.(int64); ok {
+			from, x = "i64", val{bits: uint64(exact)}
+		}
+	}
+	if integer(from) {
+		narrow := convert(from, to, x)
+		if narrow.bits != x.bits || from[0] != to[0] && int64(x.bits) < 0 {
+			return val{}
+		}
+		return some(narrow)
+	}
+	f := num(from, x).(float64)
+	if math.Trunc(f) != f {
+		return val{}
+	}
+	width, _ := strconv.Atoi(to[1:])
+	if to[0] == 'i' {
+		limit := math.Ldexp(1, width-1)
+		if f < -limit || f >= limit {
+			return val{}
+		}
+		return some(val{bits: uint64(int64(f))})
+	}
+	if f < 0 || f >= math.Ldexp(1, width) {
+		return val{}
+	}
+	return some(val{bits: uint64(f)})
 }
 func numeric(t string) bool          { return integer(t) || floating(t) || t == "number" }
 func isNumericLiteral(x string) bool { return x != "" && x[0] >= '0' && x[0] <= '9' }
@@ -56,6 +89,7 @@ func floatLiteral(lit string) bool {
 }
 func (b *builder) literal(x, t string) int {
 	fp := floatLiteral(x)
+	t = unionHint(t, func(candidate string) bool { return numeric(candidate) && (!fp || !integer(candidate)) })
 	if !numeric(t) {
 		t = "i64"
 		if fp {

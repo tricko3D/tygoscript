@@ -15,10 +15,11 @@ type val struct {
 	ref  any
 }
 type obj struct {
-	mu     sync.RWMutex
-	kind   string
-	fields []val
-	value  bool
+	mu      sync.RWMutex
+	kind    string
+	fields  []val
+	value   bool
+	changed bool
 }
 type variant struct {
 	tag string
@@ -99,14 +100,24 @@ func (m *task) run(n string, args []val) val {
 		put(i, x)
 	}
 	pc := 0
-	ticks := uint32(65535)
+	ticks := uint32(pollInterval)
+	if image.tier == 0 && f.machine.policy == automatic {
+		ticks = f.loopBudget
+	}
 	for {
 		m.poll()
 		off, ok := image.entries[pc]
 		if !ok {
 			panic("invalid continuation")
 		}
-		pc, ticks = step(image.base, off, v, ticks)
+		var plan *memoryAccess
+		if image.tier == 1 {
+			plan = f.access
+			if plan != nil && refs[plan.slot] == nil && f.live[pc].has(plan.slot) {
+				panic("missing native memory receiver")
+			}
+		}
+		pc, ticks = step(image.base, off, v, ticks, plan, refs)
 		location = pc
 		for _, slot := range f.references {
 			if !f.live[pc].has(slot) {
@@ -117,7 +128,7 @@ func (m *task) run(n string, args []val) val {
 		pc++
 		if o.k == "jmp" {
 			pc = o.d
-			ticks = 65535
+			ticks = pollInterval
 			if image.tier == 0 && f.machine.policy == automatic {
 				image = f.compile(true)
 			}
@@ -140,6 +151,8 @@ func (m *task) run(n string, args []val) val {
 		switch o.k {
 		case "convert":
 			r = convert(f.types[o.a], t, a)
+		case "tryInt":
+			r = checkedInteger(f.types[o.a], inner(t), a)
 		case "copy":
 			r = a.clone()
 		case "negative":
@@ -162,6 +175,9 @@ func (m *task) run(n string, args []val) val {
 			r = boolean(unpack(f.types[o.a], a).tag == o.name)
 		case "payload", "try", "unwrap":
 			x := unpack(f.types[o.a], a)
+			if o.k == "payload" && o.name != x.tag {
+				panic("invalid variant projection")
+			}
 			if o.k != "payload" && (x.tag == "None" || x.tag == "Err") {
 				if o.k == "try" {
 					return a
@@ -177,23 +193,42 @@ func (m *task) run(n string, args []val) val {
 		case "chosen":
 			r = boolean(a.ref.(delivery).index == int(o.imm))
 		case "received":
-			r = a.ref.(delivery).value
+			d := a.ref.(delivery)
+			if d.index != int(o.imm) {
+				panic("invalid selected arm")
+			}
+			r = d.value
 		case "unreachable":
 			panic("invalid match state")
-		case "apply", "spawnClosure", "method", "spawnMethod", "closure", "call", "spawn", "record", "native":
+		case "library", "apply", "spawnClosure", "method", "spawnMethod", "closure", "call", "spawn", "record", "native":
 			xs := make([]val, len(o.args))
 			for i, j := range o.args {
-				xs[i] = get(j).clone()
+				if i == 0 && o.k == "method" && !strings.HasPrefix(o.name, "get#") {
+					xs[i] = get(j)
+				} else {
+					xs[i] = get(j).clone()
+				}
+			}
+			for _, slot := range o.args {
+				if !f.live[pc].has(slot) {
+					refs[slot] = nil
+				}
+			}
+			if (o.k == "apply" || o.k == "spawnClosure") && !f.live[pc].has(o.a) {
+				refs[o.a] = nil
 			}
 			switch o.k {
 			case "closure":
 				r.ref = closure{o.name, xs}
 			case "record":
-				if m.records[t].kind == "struct" {
+				if _, constructor := m.defs[t+".constructor"]; !constructor {
 					r.ref = &obj{kind: t, fields: xs, value: true}
 				} else {
 					r = m.construct(t, xs)
 				}
+			case "library":
+				target := m.funcs[o.name]
+				r = library[target.family].run(m, target.argumentsOfType, xs)
 			case "native":
 				r = m.native[o.name].call(xs)
 			default:
@@ -209,7 +244,7 @@ func (m *task) run(n string, args []val) val {
 						key = f.direct[location]
 					}
 					if key == "" {
-						key = m.method(a.ref.(*obj).kind, o.name)
+						key = typeKey(m.method(a.ref.(*obj).kind, o.name), o.typeArgs)
 					}
 				}
 				if o.k == "spawn" || o.k == "spawnMethod" || o.k == "spawnClosure" {
@@ -218,6 +253,9 @@ func (m *task) run(n string, args []val) val {
 					r = m.run(key, xs)
 				}
 			}
+		case "changed":
+			x := a.ref.(*obj)
+			r = boolean(x.value && x.changed)
 		case "set":
 			x := a.ref.(*obj)
 			x.set(m.member(x, o), b)
@@ -294,13 +332,18 @@ func (m *task) run(n string, args []val) val {
 			}
 			r.ref = m.allocateArray(inner(t), a.bits, initial)
 		case "length":
-			r.bits = uint64(a.ref.(*array).count)
+			r.bits = uint64(a.ref.(*array).length())
 		case "put":
 			a.ref.(*array).store(b.bits, get(o.args[2]))
 		case "at":
 			r = a.ref.(*array).load(b.bits)
-		case "library":
-			r = library[o.name].run(a)
+		case "readRow":
+			a.ref.(*array).readRow(b.bits, v[o.d:o.d+int(o.imm)])
+			continue
+		case "writeRow":
+			a.ref.(*array).writeRow(b.bits, v, o.args[2:])
+		case "len":
+			r = intValue(len(a.ref.(string)))
 		case "/", "%":
 			if b.bits == 0 {
 				panic("division by zero")
@@ -345,7 +388,7 @@ func (m *program) execute(n string) val {
 	return m.run(n, nil)
 }
 func (m *task) construct(t string, args []val) val {
-	x := val{ref: &obj{kind: t, fields: make([]val, len(m.records[t].fields))}}
+	x := val{ref: &obj{kind: t, fields: make([]val, len(m.records[t].fields)), value: m.records[t].kind == "struct"}}
 	m.run(t+".constructor", append([]val{x}, args...))
 	return x
 }

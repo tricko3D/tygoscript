@@ -1,0 +1,57 @@
+struct Body {
+  x: i64;
+  y: i64;
+  dx: i64;
+  dy: i64;
+
+  advance() {
+    this.x += this.dx;
+    this.dy -= 1;
+    this.y += this.dy;
+  }
+}
+
+function simulate(first: i64, size: i64, steps: i64): i64 {
+  let bodies = array<Body>(size);
+  for (let i = 0; i < size; i++) {
+    let n = first + i;
+    bodies[i] = Body(n % 97, n * 3 % 113, n % 5 - 2, n % 11 - 5);
+  }
+  for (let tick = 0; tick < steps; tick++) {
+    for (let i = 0; i < size; i++) {
+      let body = bodies[i];
+      body.advance();
+      if (body.y < 0) {
+        body.y = -body.y;
+        body.dy = -body.dy;
+      }
+      bodies[i] = body;
+    }
+  }
+  let checksum = 0;
+  for (let i = 0; i < size; i++) {
+    let body = bodies[i];
+    checksum += (i + first + 1) * (body.x + 3 * body.y + 5 * body.dx + 7 * body.dy);
+  }
+  return checksum;
+}
+
+function partition(id: i64, out: Channel<i64>) {
+  send(out, simulate(id * 4096, 4096, 32));
+}
+
+function benchSimulation(): i64 {
+  let results = channel<i64>(4);
+  for (let i = 0; i < 4; i++) {
+    coro partition(i, results);
+  }
+  let checksum = 0;
+  for (let i = 0; i < 4; i++) {
+    checksum += recv(results);
+  }
+  return checksum;
+}
+
+function main() {
+  print(benchSimulation());
+}

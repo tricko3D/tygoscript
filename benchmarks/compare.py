@@ -20,8 +20,9 @@ rng = random.Random(314159)
 rows = []
 
 def measure(path, cache, workers, expected, workload, mode, trial):
-    env = dict(os.environ, GOMAXPROCS=str(workers), TYGO_CACHE=str(cache))
-    env.pop("TYGO_TRACE", None)
+    env = dict(os.environ, GOMAXPROCS=str(workers), TYGO_CACHE=str(cache), TYGO_TIER="auto")
+    for key in ("TYGO_TRACE", "TYGO_HOT_LOOP", "TYGO_PACKED_ROWS"):
+        env.pop(key, None)
     usage = resource.getrusage(resource.RUSAGE_CHILDREN)
     start = time.perf_counter_ns()
     run = subprocess.run([binary, "run", path], cwd=path.parent, env=env, text=True,
@@ -112,7 +113,7 @@ with tempfile.TemporaryDirectory() as temp:
     startup(root)
     mixed(root)
 with args.csv.open("w", newline="") as out:
-    writer = csv.writer(out)
+    writer = csv.writer(out, lineterminator="\n")
     writer.writerow(["workload", "workers", "mode", "trial", "wall_ms", "user_ms", "system_ms", "result"])
     writer.writerows(rows)
 for key in sorted({tuple(r[:3]) for r in rows}):

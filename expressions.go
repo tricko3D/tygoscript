@@ -18,6 +18,7 @@ func (b *builder) expr(node syntax.Expr, h string) int {
 		case "false":
 			return b.value("bool", op{k: "const"})
 		case "None":
+			h = unionHint(h, func(t string) bool { return is(t, "Option") })
 			if !is(h, "Option") {
 				b.bad("None needs optional context")
 			}
@@ -34,13 +35,9 @@ func (b *builder) expr(node syntax.Expr, h string) int {
 			}
 			return i
 		}
-		key := b.resolveName(b.module, x.Text)
-		if d, ok := b.defs[key]; ok && d.body != nil && len(d.generics) == 0 {
-			var types []string
-			for _, p := range d.params {
-				types = append(types, p.t)
-			}
-			return b.value(typeKey("Fn", append(types, d.ret)), op{k: "closure", name: key})
+		key := b.resolveName(b.module, x.Text, x.At())
+		if d, ok := b.defs[key]; ok && (d.body != nil || d.native || d.intrinsic) {
+			return b.functionValue(key, d, h)
 		}
 		b.bad("unknown binding " + x.Text)
 	case syntax.Unary:
@@ -55,11 +52,14 @@ func (b *builder) expr(node syntax.Expr, h string) int {
 		return b.readMember(v, x.Field)
 	case syntax.Index:
 		obj := b.expr(x.Object, "")
+		if x.Optional {
+			return b.chain(obj, func(v int) int { return b.index(v, x.Key) })
+		}
 		return b.index(obj, x.Key)
 	case syntax.Call:
 		return b.call(x, h, false)
 	case syntax.Lambda:
-		return b.lambda(x.Fn, h)
+		return b.lambda(x.Fn, unionHint(h, func(t string) bool { return is(t, "Fn") }))
 	case syntax.Match:
 		return b.match(x, h)
 	case syntax.Select:
@@ -70,6 +70,7 @@ func (b *builder) expr(node syntax.Expr, h string) int {
 }
 func (b *builder) unary(x syntax.Unary, h string) int {
 	if x.Op == "-" {
+		h = unionHint(h, numeric)
 		if v, ok := x.Value.(syntax.Literal); ok && isNumericLiteral(v.Text) && !floatLiteral(v.Text) && (h == "" || h == "number" || integer(h) && h[0] == 'i') {
 			return b.literal("-"+v.Text, h)
 		}
@@ -179,7 +180,8 @@ func (b *builder) chain(v int, access func(int) int) int {
 	value := access(payload)
 	result := b.types[value]
 	if result == "void" {
-		b.bad("optional chain requires a value")
+		b.ops[j].d = len(b.ops)
+		return value
 	}
 	if !is(result, "Option") {
 		result = "Option<" + result + ">"
@@ -201,7 +203,7 @@ func (b *builder) operandType(n string, args []int) string {
 	if (n == "send" || n == "trySend") && len(args) == 1 && is(t, "Channel") {
 		return inner(t)
 	}
-	if n == "put" && len(args) == 2 && is(t, "Array") {
+	if n == "put" && len(args) == 2 && sequence(t) {
 		return inner(t)
 	}
 	return ""
@@ -216,6 +218,5 @@ func (b *builder) assignment(s syntax.Assign) {
 	if s.Op != "=" {
 		x = b.combine(strings.TrimSuffix(s.Op, "="), prior, x)
 	}
-	b.want(x, place.typ)
-	place.write(x)
+	place.write(b.fit(x, place.typ))
 }

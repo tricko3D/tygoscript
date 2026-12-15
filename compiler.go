@@ -7,7 +7,19 @@ import (
 	"tygo/internal/syntax"
 )
 
-type loopScope struct{ breaks, continues []int }
+type loopScope struct {
+	breaks, continues []int
+	updateFields      map[string]bool
+}
+
+func intersectFields(dst, src map[string]bool) {
+	for field := range dst {
+		if !src[field] {
+			delete(dst, field)
+		}
+	}
+}
+
 type builder struct {
 	*program
 	*fn
@@ -15,6 +27,7 @@ type builder struct {
 	module, owner string
 	scope         map[string]string
 	vars          map[string]int
+	captureCount  int
 	constants     map[int]bool
 	loop          *loopScope
 	initialized   map[string]bool
@@ -29,6 +42,9 @@ func (b *builder) slot(t string) int {
 	if t == "" {
 		b.bad("cannot infer type")
 	}
+	if len(t) > maxTypeBytes {
+		b.bad("type size limit")
+	}
 	b.types = append(b.types, t)
 	return i
 }
@@ -42,7 +58,7 @@ func (b *builder) bind(n string, v int) {
 	if n == "_" {
 		return
 	}
-	if _, ok := b.vars[n]; ok {
+	if old, ok := b.vars[n]; ok && old >= b.captureCount {
 		b.bad("duplicate binding " + n)
 	}
 	b.vars[n] = v
@@ -54,7 +70,7 @@ func (b *builder) want(i int, t string) {
 	}
 }
 func (b *builder) move(d, a int) {
-	b.want(a, b.types[d])
+	a = b.fit(a, b.types[d])
 	if b.types[d] == "void" {
 		return
 	}
@@ -70,11 +86,13 @@ func (p *program) build(n string, args []string) string {
 	if !ok {
 		panic("unknown function " + n)
 	}
-	key := typeKey(n, args)
-	if p.funcs[key] != nil || d.native || d.abstract {
+	key := checkedTypeKey(n, args, d.at)
+	if p.funcs[key] != nil || d.abstract {
 		return key
 	}
-	if len(p.funcs) >= 8192 || len(key) > 16384 {
+	p.building++
+	defer func() { p.building-- }()
+	if len(p.funcs) >= 8192 || p.building > 256 {
 		d.at.Fail("specialization limit")
 	}
 	sub := p.checkBindings(d, args, d.at)
@@ -85,21 +103,29 @@ func (p *program) build(n string, args []string) string {
 	for i, g := range d.generics {
 		scope[g.name] = args[i]
 	}
-	f := &fn{name: key, family: n, params: len(d.params), result: p.specialize(d.ret, sub, d.at)}
+	f := &fn{argumentsOfType: args, name: key, family: n, params: len(d.params), result: p.specialize(d.ret, sub, d.at)}
 	p.funcs[key] = f
 	b := builder{program: p, fn: f, at: d.at, module: d.module, owner: d.owner, scope: scope, vars: map[string]int{}, constants: map[int]bool{}}
 	for _, a := range d.params {
 		v := b.slot(p.specialize(a.t, sub, d.at))
 		b.bind(a.name, v)
-		if a.name == "this" {
+		if a.name == "this" || d.captures[a.name] {
 			b.constants[v] = true
 		}
+	}
+	b.captureCount = len(d.captures)
+	if d.native || d.intrinsic {
+		b.service(d)
+		return key
 	}
 	body := d.body
 	if strings.HasSuffix(n, ".constructor") {
 		body = b.initialize(d)
 	}
 	ends := b.block(body)
+	if b.result == "" {
+		b.result = "void"
+	}
 	if b.result != "void" && !ends {
 		b.bad("missing return in " + n)
 	}
@@ -107,7 +133,6 @@ func (p *program) build(n string, args []string) string {
 		b.checkInitialized()
 		b.emit(op{k: "return", a: -1})
 	}
-	b.scalarize()
 	return key
 }
 func (b *builder) checkInitialized() {
@@ -158,18 +183,27 @@ func (b *builder) statement(stmt syntax.Stmt) bool {
 	case syntax.Return:
 		a := -1
 		if s.Value == nil {
+			if b.result == "" {
+				b.result = "void"
+			}
 			if b.result != "void" {
 				b.bad("missing return value")
 			}
 		} else {
-			if b.result == "void" {
+			if b.result == "void" && !s.Implicit {
 				b.bad("void function cannot return a value")
 			}
 			a = b.expr(s.Value, b.result)
 			if b.result == "" {
 				b.result = b.types[a]
 			}
-			b.want(a, b.result)
+			a = b.fit(a, b.result)
+			if b.result == "void" {
+				if !s.Implicit {
+					b.bad("cannot return a void expression")
+				}
+				a = -1
+			}
 		}
 		b.checkInitialized()
 		b.emit(op{k: "return", a: a})
@@ -194,11 +228,7 @@ func (b *builder) statement(stmt syntax.Stmt) bool {
 		if right {
 			b.initialized = yes
 		} else if !left {
-			for field := range b.initialized {
-				if !yes[field] {
-					delete(b.initialized, field)
-				}
-			}
+			intersectFields(b.initialized, yes)
 		}
 		return left && right
 	case syntax.Loop:
@@ -211,6 +241,11 @@ func (b *builder) statement(stmt syntax.Stmt) bool {
 		if s.Break {
 			b.loop.breaks = append(b.loop.breaks, j)
 		} else {
+			if b.loop.updateFields == nil {
+				b.loop.updateFields = maps.Clone(b.initialized)
+			} else {
+				intersectFields(b.loop.updateFields, b.initialized)
+			}
 			b.loop.continues = append(b.loop.continues, j)
 		}
 		return true
@@ -230,11 +265,12 @@ func (b *builder) statement(stmt syntax.Stmt) bool {
 	return false
 }
 func (b *builder) compileLoop(s syntax.Loop) {
-	old, vars, before := b.loop, b.vars, maps.Clone(b.initialized)
+	old, vars := b.loop, b.vars
 	b.vars = maps.Clone(vars)
 	if s.Init != nil {
 		b.statement(s.Init)
 	}
+	before := maps.Clone(b.initialized)
 	b.loop = &loopScope{}
 	start := len(b.ops)
 	if s.Condition != nil {
@@ -242,13 +278,19 @@ func (b *builder) compileLoop(s syntax.Loop) {
 		b.want(cond, "bool")
 		b.loop.breaks = append(b.loop.breaks, b.emit(op{k: "jz", a: cond}))
 	}
-	b.block(s.Body)
+	terminated := b.block(s.Body)
 	for _, pc := range b.loop.continues {
 		b.ops[pc].d = len(b.ops)
 	}
 	if s.Update != nil {
 		if _, ok := s.Update.(syntax.Let); ok {
 			b.bad("loop update cannot declare a variable")
+		}
+		if fields := b.loop.updateFields; fields != nil {
+			if !terminated {
+				intersectFields(fields, b.initialized)
+			}
+			b.initialized = fields
 		}
 		b.statement(s.Update)
 	}

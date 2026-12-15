@@ -6,9 +6,23 @@ import (
 )
 
 type parser struct {
+	styles map[int]style
 	tokens []Token
 	cursor int
+	depth  int
+	guard  bool
 }
+
+const maxNesting = 1024
+
+func (p *parser) nest() {
+	if p.depth >= maxNesting {
+		p.here().Fail("syntax nesting limit")
+	}
+	p.depth++
+}
+
+func (p *parser) restore(depth int) { p.depth = depth }
 
 func (p *parser) ahead(n int) Token { return p.tokens[min(p.cursor+n, len(p.tokens)-1)] }
 func (p *parser) here() Token       { return p.tokens[p.cursor] }
@@ -52,24 +66,31 @@ func (p *parser) stringValue() string {
 	return value
 }
 func (p *parser) typeList() []Type {
+	p.mark(generic)
 	p.expect("<")
 	var types []Type
 	for {
 		types = append(types, p.typ())
-		if p.eat(">") {
+		if p.text() == ">" {
+			p.mark(generic)
+			p.take()
 			return types
 		}
 		p.expect(",")
 	}
 }
 func (p *parser) typ() Type {
+	defer p.restore(p.depth)
+	p.nest()
 	at := p.here().Pos
 	var t Type
 	if p.eat("(") {
 		var args []Type
+		named := false
 		if !p.eat(")") {
 			for {
 				if p.ahead(1).Text == ":" {
+					named = true
 					p.id()
 					p.take()
 				}
@@ -80,8 +101,12 @@ func (p *parser) typ() Type {
 				p.expect(",")
 			}
 		}
-		p.expect("=>")
-		t = Type{at, "Fn", append(args, p.typ())}
+		if !named && len(args) == 1 && p.text() != "=>" {
+			t = args[0]
+		} else {
+			p.expect("=>")
+			t = Type{at, "Fn", append(args, p.typ())}
+		}
 	} else {
 		t = Type{Pos: at, Name: p.id()}
 		if p.text() == "<" {
@@ -89,8 +114,10 @@ func (p *parser) typ() Type {
 		}
 	}
 	for p.text() == "?" || p.text() == "??" {
+		p.mark(typeSuffix)
 		suffix := p.take().Text
 		for range len(suffix) {
+			p.nest()
 			t = Type{at, "Option", []Type{t}}
 		}
 	}
@@ -100,9 +127,11 @@ func (p *parser) typ() Type {
 	return t
 }
 func (p *parser) generics() []Param {
-	if !p.eat("<") {
+	if p.text() != "<" {
 		return nil
 	}
+	p.mark(generic)
+	p.take()
 	var list []Param
 	for {
 		v := Param{Pos: p.here().Pos, Name: p.id()}
@@ -110,7 +139,9 @@ func (p *parser) generics() []Param {
 			v.Type = p.typ()
 		}
 		list = append(list, v)
-		if p.eat(">") {
+		if p.text() == ">" {
+			p.mark(generic)
+			p.take()
 			return list
 		}
 		p.expect(",")
@@ -153,8 +184,9 @@ func (p *parser) record(at Pos, name, kind, access string) Record {
 			}
 		}
 	}
-	p.expect("{")
-	for !p.eat("}") {
+	p.openBlock()
+	for !p.endBlock() {
+		p.mark(newLine)
 		start := p.here().Pos
 		access := "public"
 		switch p.text() {
@@ -214,8 +246,12 @@ func (p *parser) imports() []Import {
 
 func Parse(file, src string) Unit {
 	p := parser{tokens: Tokens(file, src, false)}
+	return p.unit()
+}
+func (p *parser) unit() Unit {
 	var u Unit
 	for p.text() != "" {
+		p.mark(newLine)
 		if p.eat("import") {
 			u.Imports = append(u.Imports, p.imports()...)
 			continue
@@ -243,8 +279,9 @@ func Parse(file, src string) Unit {
 		case "struct", "interface", "class":
 			u.Records = append(u.Records, p.record(tok.Pos, name, tok.Text, access))
 		case "type":
+			generics := p.generics()
 			p.expect("=")
-			u.Aliases = append(u.Aliases, Alias{tok.Pos, name, access, p.typ()})
+			u.Aliases = append(u.Aliases, Alias{tok.Pos, name, access, generics, p.typ()})
 			p.eat(";")
 		default:
 			tok.Fail("unexpected declaration " + tok.Text)

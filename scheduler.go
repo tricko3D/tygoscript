@@ -7,8 +7,15 @@ import (
 	"sync"
 )
 
+type sharedScheduler struct {
+	mu    sync.Mutex
+	roots map[*execution]struct{}
+}
+
 type execution struct {
 	*program
+	shared         *sharedScheduler
+	waiters        map[*choice]struct{}
 	mu             sync.Mutex
 	active, parked int
 	failure        any
@@ -16,8 +23,30 @@ type execution struct {
 	finished       chan struct{}
 }
 
-func (p *program) run(name string, args []val) val {
-	e := &execution{program: p, active: 1, stop: make(chan struct{}), finished: make(chan struct{})}
+func (e *execution) lock() *sync.Mutex {
+	mu := &e.mu
+	if e.shared != nil {
+		mu = &e.shared.mu
+	}
+	mu.Lock()
+	return mu
+}
+
+func (p *program) run(name string, args []val) val { return p.invoke(name, args, nil) }
+func (p *program) begin(shared *sharedScheduler) *execution {
+	e := &execution{program: p, shared: shared, active: 1, stop: make(chan struct{}), finished: make(chan struct{})}
+	if shared != nil {
+		defer e.lock().Unlock()
+		if shared.roots == nil {
+			shared.roots = map[*execution]struct{}{}
+		}
+		shared.roots[e] = struct{}{}
+		e.waiters = make(map[*choice]struct{})
+	}
+	return e
+}
+func (p *program) invoke(name string, args []val, shared *sharedScheduler) val {
+	e := p.begin(shared)
 	result := e.invokeRoot(name, args)
 	<-e.finished
 	if e.failure != nil {
@@ -29,24 +58,24 @@ func (p *program) run(name string, args []val) val {
 func (e *execution) invokeRoot(name string, args []val) (result val) {
 	defer func() {
 		failure := recover()
-		e.mu.Lock()
-		defer e.mu.Unlock()
+		defer e.lock().Unlock()
 		if failure != nil {
 			e.cancel(failure)
 		}
 		e.active--
 		if e.active == 0 {
+			if e.shared != nil {
+				delete(e.shared.roots, e)
+			}
 			close(e.finished)
-		} else {
-			e.checkProgress()
 		}
+		e.checkProgress()
 	}()
 	return (&task{execution: e}).run(name, args)
 }
 
 func (e *execution) launch(name string, args []val) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock().Unlock()
 	if e.failure != nil {
 		panic(e.failure)
 	}
@@ -57,13 +86,32 @@ func (e *execution) launch(name string, args []val) {
 func (e *execution) cancel(failure any) {
 	if e.failure == nil {
 		e.failure = failure
+		for wait := range e.waiters {
+			e.withdraw(wait)
+		}
 		close(e.stop)
 	}
 }
 
 func (e *execution) checkProgress() {
-	if e.parked == e.active {
-		e.cancel(fmt.Errorf("deadlock: all %d coroutines are blocked", e.active))
+	if e.active != e.parked {
+		return
+	}
+	if e.shared == nil {
+		if e.active > 0 {
+			e.cancel(fmt.Errorf("deadlock: all %d coroutines are blocked", e.active))
+		}
+		return
+	}
+	total := 0
+	for other := range e.shared.roots {
+		if other.active != other.parked {
+			return
+		}
+		total += other.active
+	}
+	for other := range e.shared.roots {
+		other.cancel(fmt.Errorf("deadlock: all %d coroutines in shared calls are blocked", total))
 	}
 }
 
@@ -106,15 +154,24 @@ type pending struct {
 	node   *list.Element
 }
 type choice struct {
+	owner         *execution
 	registrations []pending
 	ready         chan delivery
 }
 
-func (e *execution) wake(p *pending, x val, closed bool) {
-	for _, r := range p.choice.registrations {
+func (e *execution) withdraw(c *choice) {
+	if c.registrations == nil {
+		return
+	}
+	for _, r := range c.registrations {
 		r.queue.Remove(r.node)
 	}
+	c.registrations = nil
+	delete(e.waiters, c)
 	e.parked--
+}
+func (e *execution) wake(p *pending, x val, closed bool) {
+	p.choice.owner.withdraw(p.choice)
 	p.choice.ready <- delivery{index: p.index, value: x, closed: closed}
 }
 
@@ -160,8 +217,7 @@ func (e *execution) commit(t transfer, index int) delivery {
 }
 
 func (e *execution) register(arms []transfer, nonblocking bool) (delivery, *choice) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock().Unlock()
 	if e.failure != nil {
 		panic(e.failure)
 	}
@@ -180,8 +236,13 @@ func (e *execution) register(arms []transfer, nonblocking bool) (delivery, *choi
 	if nonblocking {
 		return delivery{index: -1}, nil
 	}
-	wait := &choice{registrations: make([]pending, len(arms)), ready: make(chan delivery, 1)}
-	for i, t := range arms {
+	wait := &choice{owner: e, registrations: make([]pending, len(arms)), ready: make(chan delivery, 1)}
+	order := []int{0}
+	if len(arms) > 1 {
+		order = rand.Perm(len(arms))
+	}
+	for _, i := range order {
+		t := arms[i]
 		q := &t.ch.receivers
 		if t.send {
 			q = &t.ch.senders
@@ -189,6 +250,9 @@ func (e *execution) register(arms []transfer, nonblocking bool) (delivery, *choi
 		r := &wait.registrations[i]
 		r.choice, r.index, r.value, r.queue = wait, i, t.value, q
 		r.node = q.PushBack(r)
+	}
+	if e.shared != nil {
+		e.waiters[wait] = struct{}{}
 	}
 	e.parked++
 	e.checkProgress()
@@ -201,6 +265,9 @@ func (e *execution) communicate(arms []transfer, nonblocking bool) delivery {
 		select {
 		case result = <-wait.ready:
 		case <-e.stop:
+			mu := e.lock()
+			e.withdraw(wait)
+			mu.Unlock()
 			panic(e.failure)
 		}
 	}
@@ -211,8 +278,7 @@ func (e *execution) communicate(arms []transfer, nonblocking bool) delivery {
 }
 
 func (e *execution) closeChannel(q *channel) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock().Unlock()
 	if q.closed {
 		panic("close of closed channel")
 	}

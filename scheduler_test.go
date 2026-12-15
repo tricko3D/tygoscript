@@ -177,3 +177,28 @@ func TestChannelPrimitives(t *testing.T) {
 		m.execute("main")
 	}
 }
+
+func TestWaitingSelection(t *testing.T) {
+	var count [2]int
+	for range 500 {
+		e := execution{active: 2}
+		q := newChannel(0)
+		_, w := e.register([]transfer{{ch: q}, {ch: q}}, false)
+		e.communicate([]transfer{{ch: q, send: true}}, false)
+		count[(<-w.ready).index]++
+		if e.parked != 0 || q.receivers.Len() != 0 {
+			t.Fatal("stale registration")
+		}
+	}
+	if count[0] == 0 || count[1] == 0 {
+		t.Fatal("duplicate arms always resolved in source order", count)
+	}
+}
+func TestCancellationWithdrawsAllArms(t *testing.T) {
+	e := execution{active: 1, stop: make(chan struct{})}
+	a, b := newChannel(0), newChannel(0)
+	rejects(t, func() { e.communicate([]transfer{{ch: a}, {ch: b, send: true}, {ch: a}}, false) }, "deadlock")
+	if e.parked != 0 || a.receivers.Len() != 0 || b.senders.Len() != 0 {
+		t.Fatal("canceled wait retained registrations")
+	}
+}

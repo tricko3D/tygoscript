@@ -42,8 +42,8 @@ func (b *builder) selection(x syntax.Select, h string) int {
 			if a.Binding != "" {
 				a.Fail("send cannot bind a value")
 			}
-			v := b.expr(a.Args[1], payload)
-			b.want(v, payload)
+			v := b.argument(a.Args[1], payload, i+1 < len(x.Arms))
+			v = b.fit(v, payload)
 			args = append(args, v)
 			kinds.WriteByte('s')
 		case "recv":
@@ -66,7 +66,7 @@ func (b *builder) selection(x syntax.Select, h string) int {
 		old := b.vars
 		b.vars = maps.Clone(old)
 		if a.Binding != "" {
-			b.bind(a.Binding, b.value(types[i], op{k: "received", a: choice}))
+			b.bind(a.Binding, b.value(types[i], op{k: "received", a: choice, imm: uint64(i)}))
 		}
 		ends = append(ends, b.armValue(a.Body, h, &result))
 		h = b.types[result]

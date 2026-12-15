@@ -16,7 +16,9 @@ class Bounded implements Meter {
     }
   }
 
-  get value(): i64 { return this.current; }
+  get value(): i64 {
+    return this.current;
+  }
 
   set value(n: i64) {
     if (n > this.limit) {
@@ -32,8 +34,14 @@ class Bounded implements Meter {
   }
 }
 
-struct Reading<T> { timestamp: i64; value: T; }
-struct Pair<A, B> { first: A; second: B; }
+struct Reading<T> {
+  timestamp: i64;
+  value: T;
+}
+struct Pair<A, B> {
+  first: A;
+  second: B;
+}
 
 function sample<T extends Meter>(meter: T, stamp: i64): Reading<i64> {
   return Reading<i64>(stamp, meter.value);
@@ -86,8 +94,12 @@ function testLoopControl() {
   }
   let sum = 0;
   for (let j = 0; j < 10; j++) {
-    if (j == 7) { break; }
-    if (j % 2 == 0) { continue; }
+    if (j == 7) {
+      break;
+    }
+    if (j % 2 == 0) {
+      continue;
+    }
     sum += values[j];
   }
   assert(sum == 18);

@@ -8,7 +8,7 @@ import (
 func (b *builder) builtin(n string, types []string, inputs []syntax.Expr, h string) int {
 	g := ""
 	if len(types) > 0 {
-		if len(types) != 1 || n != "channel" && n != "array" && n != "typeName" && n != "sizeOf" {
+		if len(types) != 1 || n != "channel" && n != "array" && n != "typeName" && n != "sizeOf" && n != "tryInt" {
 			b.bad("unexpected type argument for " + n)
 		}
 		g = types[0]
@@ -20,7 +20,11 @@ func (b *builder) builtin(n string, types []string, inputs []syntax.Expr, h stri
 		if n == "typeName" {
 			return b.value("string", op{k: "string", name: g})
 		}
-		return b.value("i64", op{k: "const", imm: uint64(b.layout(g).stride)})
+		layout, fixed := b.packedLayout(g, map[string]bool{})
+		if !fixed {
+			b.bad("sizeOf requires a fixed value layout")
+		}
+		return b.value("i64", op{k: "const", imm: uint64(layout.stride)})
 	}
 	if n == "Some" || n == "Ok" || n == "Err" || n == "Left" || n == "Right" {
 		return b.injection(n, inputs, h)
@@ -30,9 +34,6 @@ func (b *builder) builtin(n string, types []string, inputs []syntax.Expr, h stri
 		hint := b.operandType(n, args)
 		if n == "array" && len(args) == 1 {
 			hint = g
-		}
-		if lib, ok := library[n]; ok {
-			hint = lib.arg
 		}
 		v := b.expr(x, hint)
 		if b.types[v] == "void" {
@@ -66,9 +67,15 @@ func (b *builder) builtin(n string, types []string, inputs []syntax.Expr, h stri
 		}
 		t = n
 		o.k = "convert"
+	case n == "tryInt":
+		arity(1)
+		if !integer(g) || !numeric(a) {
+			b.bad("tryInt requires an integer type argument and a numeric operand")
+		}
+		t = "Option<" + g + ">"
 	case n == "length":
 		arity(1)
-		if !is(a, "Array") {
+		if !sequence(a) {
 			b.bad("expected Array")
 		}
 		t = "i64"
@@ -83,7 +90,8 @@ func (b *builder) builtin(n string, types []string, inputs []syntax.Expr, h stri
 		t = "Channel<" + g + ">"
 		if n == "array" {
 			if len(args) == 2 {
-				b.want(o.b, g)
+				o.b = b.fit(o.b, g)
+				o.args[1] = o.b
 			} else if !b.defaultable(g) {
 				b.bad("array element " + g + " requires an initializer")
 			}
@@ -96,7 +104,8 @@ func (b *builder) builtin(n string, types []string, inputs []syntax.Expr, h stri
 		switch n {
 		case "send", "trySend":
 			arity(2)
-			b.want(o.b, inner(a))
+			o.b = b.fit(o.b, inner(a))
+			o.args[1] = o.b
 			if n == "trySend" {
 				t = "bool"
 			}
@@ -118,12 +127,12 @@ func (b *builder) builtin(n string, types []string, inputs []syntax.Expr, h stri
 			t = "Option<" + inner(a) + ">"
 		}
 	case n == "at" || n == "put":
-		if !is(a, "Array") {
+		if !sequence(a) {
 			b.bad("array required")
 		}
 		if n == "put" {
 			arity(3)
-			b.want(args[2], inner(a))
+			o.args[2] = b.fit(args[2], inner(a))
 		} else {
 			arity(2)
 			t = inner(a)
@@ -156,13 +165,10 @@ func (b *builder) builtin(n string, types []string, inputs []syntax.Expr, h stri
 		} else if n != "store" {
 			t = "i64"
 		}
-	case library[n].run != nil:
+	case n == "len":
 		arity(1)
-		lib := library[n]
-		b.want(o.a, lib.arg)
-		t = lib.result
-		o.k = "library"
-		o.name = n
+		b.want(o.a, "string")
+		t = "i64"
 	default:
 		b.bad("unknown function " + n)
 	}
@@ -176,10 +182,12 @@ func (b *builder) injection(n string, inputs []syntax.Expr, h string) int {
 	var want string
 	switch n {
 	case "Some":
+		h = unionHint(h, func(t string) bool { return is(t, "Option") })
 		if is(h, "Option") {
 			want = inner(h)
 		}
 	case "Ok", "Err":
+		h = unionHint(h, func(t string) bool { return is(t, "Result") })
 		if !is(h, "Result") {
 			b.bad("expected Result context")
 		}
@@ -203,7 +211,7 @@ func (b *builder) injection(n string, inputs []syntax.Expr, h string) int {
 		b.bad("void payload")
 	}
 	if want != "" {
-		b.want(v, want)
+		v = b.fit(v, want)
 	} else {
 		h = "Option<" + b.types[v] + ">"
 	}

@@ -1,3 +1,5 @@
+1ffd94bfd11de99d45ffc99ffeac8fc97a0f4e3bc46cd0d79d84463eb73cadd9  docs/audit/baseline.tar.gz
+Original digest before file ownership redaction
 70aa651d1c811c709340f3ba5a425b77ea36cfc69c0ce2680aaa09496a86754d  docs/audit/baseline.tar.gz
 Mon Dec 14 09:21:17 UTC 2026
 go version go1.25.6 darwin/arm64

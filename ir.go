@@ -10,30 +10,34 @@ import (
 
 type opcode string
 type op struct {
-	k       opcode
-	d, a, b int
-	imm     uint64
-	args    []int
-	name    string
+	k        opcode
+	d, a, b  int
+	imm      uint64
+	args     []int
+	typeArgs []string
+	name     string
 }
 type fn struct {
-	context    *program
-	origins    []int
-	scratch    []string
-	inline     map[int]expansion
-	direct     map[int]string
-	verified   bool
-	params     int
-	result     string
-	locations  []syntax.Pos
-	name       string
-	types      []string
-	live       []slots
-	references []int
-	reachable  []bool
-	ops        []op
-	machine    *machine
-	family     string
+	argumentsOfType []string
+	access          *memoryAccess
+	context         *program
+	loopBudget      uint32
+	origins         []int
+	scratch         []string
+	inline          map[int]expansion
+	direct          map[int]string
+	verified        bool
+	params          int
+	result          string
+	locations       []syntax.Pos
+	name            string
+	types           []string
+	live            []slots
+	references      []int
+	reachable       []bool
+	ops             []op
+	machine         *machine
+	family          string
 }
 type slots []uint64
 
@@ -55,7 +59,7 @@ func (o op) inputs() []int {
 			return nil
 		}
 		return []int{o.a}
-	case "mov", "copy", "negative", "convert", "jz", "tag", "try", "payload", "unwrap", "get", "chosen", "received", "Some", "Left", "Right", "Ok", "Err":
+	case "mov", "copy", "negative", "convert", "jz", "tag", "try", "payload", "unwrap", "get", "changed", "chosen", "received", "Some", "Left", "Right", "Ok", "Err":
 		return []int{o.a}
 	case "project", "set", "+", "-", "*", "/", "%", "^", "&", "|", "==", "!=", "<", ">", "<=", ">=",
 		"math+", "math-", "math*", "math/", "math%", "math==", "math!=", "math<", "math>", "math<=", "math>=",
@@ -73,6 +77,8 @@ func (o op) written() (int, int) {
 		return 0, 0
 	case "pack":
 		return o.d, o.d + len(o.args)
+	case "readRow":
+		return o.d, o.d + int(o.imm)
 	default:
 		return o.d, o.d + 1
 	}
@@ -103,6 +109,8 @@ func (f *fn) verify(p *program) {
 	if f.params < 0 || f.params > len(f.types) || len(f.types) > 4096 || len(f.ops) == 0 {
 		f.invalid(-1, "invalid frame")
 	}
+	f.verified = false
+	choices := map[int][]string{}
 	f.references = nil
 	for i, t := range f.types {
 		if t == "" || i < f.params && t == "void" {
@@ -130,13 +138,13 @@ func (f *fn) verify(p *program) {
 		if o.k == "jz" && o.d <= i || o.k == "unwrap" && o.b <= i {
 			f.invalid(i, "unpolled backedge")
 		}
-		f.checkOperation(p, i, o)
+		f.checkOperation(p, i, o, choices)
 	}
-	f.analyzeFlow()
+	f.analyzeFlow(false)
 	f.verified = true
 }
 
-func (f *fn) checkOperation(p *program, pc int, o op) {
+func (f *fn) checkOperation(p *program, pc int, o op, choices map[int][]string) {
 	expect := func(ok bool) {
 		if !ok {
 			f.invalid(pc, "bad %s operands", o.k)
@@ -169,6 +177,7 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 	}
 	a := func() string { return typ(o.a) }
 	b := func() string { return typ(o.b) }
+	expect(len(o.typeArgs) == 0 || o.k == "method" || o.k == "spawnMethod")
 	switch o.k {
 	case "nop", "jmp", "unreachable":
 		return
@@ -192,6 +201,9 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 		expect(a() == out && numeric(out))
 	case "convert":
 		expect(numeric(a()) && numeric(out) && (!integer(out) || integer(a())))
+	case "tryInt":
+		arity(1)
+		expect(numeric(a()) && is(out, "Option") && integer(inner(out)))
 	case "+", "-", "*", "/", "%", "^", "&", "|":
 		expect(integer(out) && out == a() && a() == b())
 	case "==", "!=", "<", ">", "<=", ">=":
@@ -208,6 +220,28 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 		for j, slot := range o.args {
 			expect(!p.managed(typ(slot)) && typ(o.d+j) == typ(slot))
 		}
+	case "readRow", "writeRow":
+		expect(len(o.args) >= 2 && o.args[0] == o.a && o.args[1] == o.b)
+		expect(is(a(), "Array") && b() == "i64" && inner(a()) == o.name)
+		record := p.records[o.name]
+		n := len(record.fields)
+		expect(record.kind == "struct" && n > 0 && n <= maxScalarFields && uint64(n) == o.imm)
+		if o.k == "readRow" {
+			arity(2)
+			expect(o.d > o.a && o.d > o.b)
+		} else {
+			expect(len(o.args) == 2+n && out == "void")
+		}
+		for i, field := range record.fields {
+			expect(!p.managed(field.t) && field.t != "void")
+			if o.k == "readRow" {
+				expect(typ(o.d+i) == field.t)
+			} else {
+				expect(typ(o.args[i+2]) == field.t)
+			}
+		}
+	case "changed":
+		expect(out == "bool" && p.valueReceiver(a()))
 	case "view":
 		expect(out == "$pattern")
 	case "get", "set", "project":
@@ -235,8 +269,12 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 	case "method", "spawnMethod":
 		expect(len(o.args) > 0 && o.args[0] == o.a)
 		d, ok := p.defs[p.method(a(), o.name)]
-		expect(ok && d.ret == out)
-		args(d.params)
+		expect(ok && len(d.generics) == len(o.typeArgs))
+		sub := p.bindTypes(d, o.typeArgs, d.at, false)
+		expect(substitute(d.ret, sub, d.at) == out && len(o.args) == len(d.params))
+		for i, formal := range d.params {
+			expect(p.assignable(typ(o.args[i]), substitute(formal.t, sub, d.at)))
+		}
 		if o.k == "spawnMethod" {
 			expect(out == "void")
 		}
@@ -270,10 +308,15 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 			expect(out == "void")
 		}
 	case "choose":
-		expect(out == "$choice")
+		expect(out == "$choice" && choices[o.d] == nil && len(o.args) > 0)
+		kinds := make([]string, len(o.name))
+		choices[o.d] = kinds
 		pos := 0
-		for _, k := range o.name {
+		fallback := false
+		for i, k := range o.name {
 			if k == 'd' {
+				expect(!fallback)
+				fallback = true
 				continue
 			}
 			expect(pos < len(o.args))
@@ -285,17 +328,21 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 				pos++
 			} else {
 				expect(k == 'r' || k == 'o')
+				kinds[i] = inner(t)
+				if k == 'o' {
+					kinds[i] = "Option<" + kinds[i] + ">"
+				}
 			}
 		}
 		expect(pos == len(o.args))
 	case "chosen":
-		expect(a() == "$choice" && out == "bool")
+		expect(a() == "$choice" && out == "bool" && o.imm < uint64(len(choices[o.a])))
 	case "received":
-		expect(a() == "$choice" && out != "void")
+		expect(a() == "$choice" && o.imm < uint64(len(choices[o.a])) && choices[o.a][o.imm] == out)
 	case "tag", "payload":
 		found := false
 		for _, arm := range alternatives(a()) {
-			if o.k == "tag" && arm.name == o.name && out == "bool" || o.k == "payload" && arm.payload == out && (o.name == arm.name || o.name == "") {
+			if o.k == "tag" && arm.name == o.name && out == "bool" || o.k == "payload" && arm.payload == out && o.name == arm.name {
 				found = true
 			}
 		}
@@ -318,9 +365,11 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 			expect(value == out && err == required)
 		}
 	case "library":
-		arity(1)
-		lib, ok := library[o.name]
-		expect(ok && lib.arg == a() && lib.result == out)
+		target := p.funcs[o.name]
+		expect(target != nil && library[target.family] != nil && target.params == len(o.args) && target.result == out)
+		for i, slot := range o.args {
+			expect(p.assignable(typ(slot), target.types[i]))
+		}
 	case "mutex", "atomic", "gc":
 		arity(0)
 		expect(out == map[opcode]string{"mutex": "Mutex", "atomic": "Atomic", "gc": "void"}[o.k])
@@ -340,9 +389,12 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 			expect(typ(slot) == "i64")
 		}
 		expect(out == map[opcode]string{"load": "i64", "store": "void", "swap": "i64", "add": "i64", "compareExchange": "bool"}[o.k])
+	case "len":
+		arity(1)
+		expect(a() == "string" && out == "i64")
 	case "length":
 		arity(1)
-		expect(is(a(), "Array") && out == "i64")
+		expect(sequence(a()) && out == "i64")
 	case "channel", "array":
 		if o.k == "array" && len(o.args) == 2 {
 			arity(2)
@@ -373,10 +425,10 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 	case "at", "put":
 		if o.k == "at" {
 			arity(2)
-			expect(a() == "Array<"+out+">")
+			expect(sequence(a()) && inner(a()) == out)
 		} else {
 			arity(3)
-			expect(is(a(), "Array") && p.assignable(typ(o.args[2]), inner(a())) && out == "void")
+			expect(sequence(a()) && p.assignable(typ(o.args[2]), inner(a())) && out == "void")
 		}
 		expect(b() == "i64")
 	default:
@@ -384,7 +436,7 @@ func (f *fn) checkOperation(p *program, pc int, o op) {
 	}
 }
 
-func (f *fn) analyzeFlow() {
+func (f *fn) analyzeFlow(discardPure bool) {
 	n := len(f.ops)
 	f.reachable = make([]bool, n)
 	pending := []int{0}
@@ -423,8 +475,10 @@ func (f *fn) analyzeFlow() {
 			if len(next) > 1 {
 				current.join(f.live[next[1]])
 			}
-			for _, slot := range o.inputs() {
-				current.add(slot)
+			if !discardPure || !f.pure(o) || f.live[pc+1].has(o.d) {
+				for _, slot := range o.inputs() {
+					current.add(slot)
+				}
 			}
 			if !slices.Equal(current, f.live[pc]) {
 				copy(f.live[pc], current)
@@ -462,7 +516,7 @@ func (f *fn) formatIR() string {
 			fmt.Fprintf(&sb, " %%%d", i)
 		}
 		if o.name != "" {
-			fmt.Fprintf(&sb, " %q", o.name)
+			fmt.Fprintf(&sb, " %q", typeKey(o.name, o.typeArgs))
 		}
 		if o.imm != 0 || o.k == "const" {
 			fmt.Fprintf(&sb, " #%d", o.imm)

@@ -1,9 +1,22 @@
-struct Point { x: i64; y: i64; }
-interface Named { x: i64; }
-class Base { x: i64; }
-class Child extends Base { y: i64; }
-function first(p: Named): i64 { return p.x; }
-function identity<T>(v: T): T { return v; }
+struct Point {
+  x: i64;
+  y: i64;
+}
+interface Named {
+  x: i64;
+}
+class Base {
+  x: i64;
+}
+class Child extends Base {
+  y: i64;
+}
+function first(p: Named): i64 {
+  return p.x;
+}
+function identity<T>(v: T): T {
+  return v;
+}
 function testObjects() {
   let a = Point(1, 2);
   let b = identity(a);
@@ -15,11 +28,13 @@ function testObjects() {
   assert(first(c) == 7);
   assert(identity<string>("a") + "b" == "ab");
 }
-function checked(x: i64): Result<i64,string> {
-  if (x < 0) { return Err("negative"); }
+function checked(x: i64): Result<i64, string> {
+  if (x < 0) {
+    return Err("negative");
+  }
   return Ok(x);
 }
-function next(x: i64): Result<i64,string> {
+function next(x: i64): Result<i64, string> {
   let n = checked(x)?;
   return Ok(n + 1);
 }
@@ -28,9 +43,16 @@ function testOptions() {
   assert((a?.x ?? 3) == 3);
   a = Some(Point(9, 1));
   assert((a?.x ?? 0) == 9);
-  let b = match (next(4)) { Ok(v) if v > 1 => v, Ok(other) => 0, Err(e) => -1 };
+  let b = match (next(4)) {
+    Ok(v) if v > 1 => v,
+    Ok(other) => 0,
+    Err(e) => -1
+  };
   assert(b == 5);
-  assert(match (next(-2)) { Ok(v) => false, Err(e) => e == "negative" });
+  assert(match (next(-2)) {
+    Ok(v) => false,
+    Err(e) => e == "negative"
+  });
 }
 function worker(q: Channel<i64>, a: Atomic) {
   send(q, add(a, 1));
@@ -72,15 +94,23 @@ function testNumbers() {
 }
 class Shape {
   width: i64;
-  area(): i64 { return this.width; }
+  area(): i64 {
+    return this.width;
+  }
 }
 class Square extends Shape {
-  area(): i64 { return this.width * this.width; }
+  area(): i64 {
+    return this.width * this.width;
+  }
 }
-function offset(x: i64): Fn<i64,i64> {
-  return fn(y: i64): i64 { return x + y; };
+function offset(x: i64): Fn<i64, i64> {
+  return fn(y: i64): i64 {
+    return x + y;
+  };
 }
-function twice(f: Fn<i64,i64>, x: i64): i64 { return f(f(x)); }
+function twice(f: Fn<i64, i64>, x: i64): i64 {
+  return f(f(x));
+}
 function testFunctions() {
   let s: Shape = new Square(6);
   assert(s.area() == 36);
@@ -89,15 +119,29 @@ function testFunctions() {
 }
 function testUnion() {
   let x: i64 | string = Right("abc");
-  assert(match (x) { Left(i) => i, Right(s) => len(s) } == 3);
+  assert(match (x) {
+    Left(i) => i,
+    Right(s) => len(s)
+  } == 3);
 }
-struct Sample { flag: u8; x: i16; y: f64; }
+struct Sample {
+  flag: u8;
+  x: i16;
+  y: f64;
+}
 class Counter {
   private n: i64;
-  public inc(): i64 { this.n = this.n + 1; return this.n; }
+  public inc(): i64 {
+    this.n = this.n + 1;
+    return this.n;
+  }
 }
-interface HasY { y: f64; }
-function getY(s: HasY): f64 { return s.y; }
+interface HasY {
+  y: f64;
+}
+function getY(s: HasY): f64 {
+  return s.y;
+}
 function testLayout() {
   let a = array<Sample>(3);
   let s = Sample(255, -12, 1.25);
@@ -113,9 +157,13 @@ class Amount {
   private n: i64;
   constructor(initial: i64) {
     this.n = initial;
-    if (this.n < 0) { this.n = 0; }
+    if (this.n < 0) {
+      this.n = 0;
+    }
   }
-  value(): i64 { return this.n; }
+  value(): i64 {
+    return this.n;
+  }
 }
 function testConversions() {
   let a = Amount(-3);
@@ -124,4 +172,36 @@ function testConversions() {
   assert(f64(3) / 2.0 == 1.5);
   assert(!false && true || 1 / 0 == 2);
   assert(false && 1 / 0 == 2 || true);
+}
+
+function testCheckedConversions() {
+  let price: number = 42;
+  let quantity: i16? = tryInt<i16>(price);
+  assert((quantity ?? -1) == 42);
+  assert((tryInt<u8>(-1) ?? 7) == 7);
+  assert((tryInt<i32>(price / 4) ?? -1) == -1);
+  let large: i64 = 4611686293305294849;
+  assert(f32(large) == f32(number(large)));
+}
+
+type ReadingValue = i64 | string | bool;
+
+function readingSize(value: ReadingValue): i64 {
+  return match (value) {
+    n: i64 if n > 0 => n,
+    _: i64 => 0,
+    label: string => len(label),
+    present: bool => match (present) {
+      true => 1,
+      false => 0
+    }
+  };
+}
+
+function testTypedUnion() {
+  let reading: ReadingValue = "west";
+  assert(readingSize(reading) == 4);
+  reading = 6;
+  assert(readingSize(reading) == 6);
+  assert(readingSize(-2) == 0 && readingSize(true) == 1);
 }

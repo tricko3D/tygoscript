@@ -125,3 +125,74 @@ func TestDiagnosticPosition(t *testing.T) {
 	m.parseFile("bad.tg", "function f(){\n  let x=missing()\n}")
 	rejects(t, m.check, "bad.tg:2:9: unknown function missing")
 }
+
+func TestDeclarationDiagnostics(t *testing.T) {
+	var aliases strings.Builder
+	aliases.WriteString("type A0=i64;\n")
+	for i := 1; i < 14; i++ {
+		fmt.Fprintf(&aliases, "type A%d=Result<A%d,A%d>;\n", i, i-1, i-1)
+	}
+	for _, tc := range []struct{ source, msg string }{
+		{"class A{}\nnative bad(v:A);", "bad.tg:2:1: unsupported C ABI type A"},
+		{"struct A{v:string}\nnative bad():A;", "bad.tg:2:1: unsupported C ABI record A"},
+		{aliases.String(), "bad.tg:12:10: type size limit"},
+	} {
+		t.Run(tc.msg, func(t *testing.T) {
+			m := newProgram()
+			defer m.close()
+			m.parseFile("bad.tg", tc.source)
+			rejects(t, m.check, tc.msg)
+		})
+	}
+}
+
+func TestFileImports(t *testing.T) {
+	isolate(t)
+	setup := func() *program {
+		m := newProgram()
+		t.Cleanup(m.close)
+		m.dependencies[""] = map[string]bool{"a": true, "b": true}
+		for _, mod := range []string{"a", "b"} {
+			m.module = mod
+			m.parseFile("source.tg", fmt.Sprintf(`
+			export class Entry<T>{value:T;}
+			export function moduleName():string{return %q;}
+			`, mod))
+		}
+		m.module = ""
+		m.parseFile("a.tg", `
+			import { Entry as Value, moduleName as id } from "a";
+			type First=Value<i64>;
+			function makeA(n:i64):First{return Value<i64>(n);}
+			function nameA():Fn<string>{return id;}
+		`)
+		return m
+	}
+	m := setup()
+	m.parseFile("b.tg", `
+		import { Entry as Value, moduleName as id } from "b";
+		function makeB(n:i64):Value<i64>{return Value<i64>(n);}
+		function nameB():Fn<string>{return ()=>id();}
+	`)
+	m.parseFile("main.tg", `
+		import { Entry as Value, moduleName as id } from "a";
+		function main(){
+			let x:Value<i64>=makeA(1);
+			assert(x.value==1 && makeB(2).value==2);
+			assert(nameA()()==id() && nameB()()=="b");
+		}
+	`)
+	m.check()
+	for range 10 {
+		m.execute("main")
+	}
+	for _, test := range []struct{ source, message string }{
+		{"function f(){id();}", "unknown function"},
+		{"function f(x:Value<i64>){}", "unknown type"},
+		{`import {moduleName as i32} from "a";`, "reserved type"},
+		{`import {moduleName as id, moduleName as id} from "a";`, "duplicate imported"},
+		{`import {Entry as Value} from "b";function f(){let x:Value<i64>=makeA(1);}`, "expected b::Entry"},
+	} {
+		rejects(t, func() { m := setup(); m.parseFile("other.tg", test.source); m.check() }, test.message)
+	}
+}

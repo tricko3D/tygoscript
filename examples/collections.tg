@@ -1,0 +1,48 @@
+import { list, push, pop, toArray, map, insert, lookup, remove, mapSize, keys } from "std/collections";
+import { split, join, format, parseI64, trim, toUpper, slice, runeCount } from "std/string";
+import { hypot, pow, sqrt as squareRoot } from "std/math";
+
+struct Position {
+  x: i32;
+  y: i32;
+}
+
+function testList() {
+  let coordinates = list<Position>();
+  assert(push(coordinates, Position(3, 5)) == 1);
+  let snapshot = toArray(coordinates);
+  coordinates[0].x += 7;
+  assert(snapshot[0].x == 3 && length(coordinates) == 1);
+  let point = pop(coordinates) ?? Position(0, 0);
+  assert(point.x == 10 && length(coordinates) == 0);
+  assert(match (pop(coordinates)) {
+    None => true,
+    Some(_) => false
+  });
+}
+
+function testDictionary() {
+  let points = map<string, Position>();
+  insert(points, "b", Position(-1, 0));
+  insert(points, "a", Position(3, 5));
+  let saved = lookup(points, "a") ?? Position(0, 0);
+  saved.x = 9;
+  assert((lookup(points, "a")?.x ?? 0) == 3);
+  assert(join(keys(points), ",") == "a,b");
+  assert(mapSize(points) == 2);
+  assert((remove(points, "b")?.x ?? 0) == -1);
+  assert(mapSize(points) == 1);
+}
+
+function testStringsAndMath() {
+  let words = split(trim("  red,blue  "), ",");
+  assert(toUpper(join(words, "/")) == "RED/BLUE");
+  assert((slice(words[0], 1, 3) ?? "missing") == "ed");
+  assert(runeCount("café") == 4 && len("café") == 5);
+  assert(match (parseI64("42")) {
+    Ok(n) => format(n) == "42",
+    Err(_) => false
+  });
+  let f: Fn<f64, f64> = squareRoot;
+  assert(f(9.0) == 3.0 && hypot(3.0, 4.0) == 5.0 && pow(2.0, 3.0) == 8.0);
+}

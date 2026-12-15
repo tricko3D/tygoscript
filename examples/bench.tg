@@ -7,13 +7,10 @@ function kernel(n: i64): i64 {
   }
   return s;
 }
-function compute(q: Channel<i64>) { send(q, kernel(50000000)); }
+function compute(q: Channel<i64>) {
+  send(q, kernel(50000000));
+}
 function benchSerial(): i64 {
-  let i = 0;
-  while (i < 8) {
-    kernel(10);
-    i = i + 1;
-  }
   return kernel(50000000) + kernel(50000000) + kernel(50000000) + kernel(50000000);
 }
 function benchWithCoroutines(): i64 {

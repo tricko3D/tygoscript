@@ -46,7 +46,7 @@ func (p *program) display(t string, v val) string {
 					text.WriteByte(')')
 				}
 			}
-		case is(t, "Array") || p.records[t].kind != "":
+		case sequence(t) || p.records[t].kind != "":
 			if seen[v.ref] {
 				text.WriteString("<cycle>")
 				return
@@ -54,12 +54,13 @@ func (p *program) display(t string, v val) string {
 			seen[v.ref] = true
 			defer delete(seen, v.ref)
 			if a, ok := v.ref.(*array); ok {
+				a = a.snapshot()
 				text.WriteByte('[')
 				for i := range a.count {
 					if i > 0 {
 						text.WriteString(", ")
 					}
-					write(inner(t), a.load(uint64(i)), depth+1)
+					write(inner(t), a.loadValue(uint64(i)), depth+1)
 				}
 				text.WriteByte(']')
 				return

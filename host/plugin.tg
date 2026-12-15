@@ -1,6 +1,16 @@
-struct Point { x: f32; y: f32; }
-struct Particle { tag: i8; position: Point; score: f64; count: u16; }
-struct Tiny { value: i8; }
+struct Point {
+  x: f32;
+  y: f32;
+}
+struct Particle {
+  tag: i8;
+  position: Point;
+  score: f64;
+  count: u16;
+}
+struct Tiny {
+  value: i8;
+}
 
 native product(a: i64, b: i64): i64 from "./host/plugin.dylib" "product";
 native blend(weight: f32, count: i32, offset: f64): f32 from "./host/plugin.dylib" "blend";

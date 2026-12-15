@@ -1,22 +1,27 @@
-//go:build !minimal
+//go:build !minimal && !tygo_no_math
 
 package main
 
-import (
-	"encoding/json"
-	"math"
-	"os"
-)
+import "math"
 
 func init() {
-	library["sqrt"] = operation{"std/math", "f64", "f64", func(a val) val { return val{bits: math.Float64bits(math.Sqrt(math.Float64frombits(a.bits)))} }}
-	library["len"] = operation{"std/string", "string", "i64", func(a val) val { return val{bits: uint64(len(a.ref.(string)))} }}
-	library["quote"] = operation{"std/json", "string", "string", func(a val) val { s, _ := json.Marshal(a.ref); return val{ref: string(s)} }}
-	library["readFile"] = operation{"std/fs", "string", "Result<string,string>", func(a val) val {
-		s, e := os.ReadFile(a.ref.(string))
-		if e != nil {
-			return val{ref: variant{"Err", val{ref: e.Error()}}}
-		}
-		return val{ref: variant{"Ok", val{ref: string(s)}}}
-	}}
+	const module = "std/math"
+	for name, op := range map[string]func(float64) float64{
+		"sqrt": math.Sqrt, "sin": math.Sin, "cos": math.Cos, "tan": math.Tan, "abs": math.Abs,
+		"asin": math.Asin, "acos": math.Acos, "atan": math.Atan, "log": math.Log, "exp": math.Exp,
+		"floor": math.Floor, "ceil": math.Ceil, "round": math.Round, "trunc": math.Trunc,
+	} {
+		provide(module, name+"(x:f64):f64", func(_ *task, _ []string, a []val) val {
+			return val{bits: math.Float64bits(op(math.Float64frombits(a[0].bits)))}
+		})
+	}
+	for name, op := range map[string]func(float64, float64) float64{
+		"pow": math.Pow, "atan2": math.Atan2, "hypot": math.Hypot, "min": math.Min, "max": math.Max,
+	} {
+		provide(module, name+"(x:f64,y:f64):f64", func(_ *task, _ []string, a []val) val {
+			x, y := math.Float64frombits(a[0].bits), math.Float64frombits(a[1].bits)
+			return val{bits: math.Float64bits(op(x, y))}
+		})
+	}
+	provide(module, "pi():f64", func(_ *task, _ []string, _ []val) val { return val{bits: math.Float64bits(math.Pi)} })
 }

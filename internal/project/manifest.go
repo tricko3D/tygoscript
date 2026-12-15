@@ -80,6 +80,11 @@ func parseManifest(path string, raw []byte) (*manifest, error) {
 				return nil, fmt.Errorf("%s: unknown manifest section %s", path, section)
 			}
 			d := dependency{name: name}
+			for _, key := range []string{"path", "git", "rev", "version"} {
+				if raw, ok := t[key].(string); ok && (strings.TrimSpace(raw) == "" || strings.ContainsRune(raw, 0)) {
+					return nil, fmt.Errorf("%s [%s]: invalid %s", path, section, key)
+				}
+			}
 			d.path = get[string](t, "path", &err)
 			d.git = get[string](t, "git", &err)
 			d.rev = get[string](t, "rev", &err)

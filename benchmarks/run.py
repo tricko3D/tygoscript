@@ -1,41 +1,40 @@
-import os
+import argparse
 import pathlib
-import resource
-import statistics
 import subprocess
+import sys
 import tempfile
-import time
 
 root = pathlib.Path(__file__).resolve().parents[1]
-binary = root / "tygo"
+parser = argparse.ArgumentParser(description="Run isolated Tygo process benchmarks and retain samples")
+parser.add_argument("binary", nargs="?", type=pathlib.Path, default=root / "tygo")
+parser.add_argument("--output", type=pathlib.Path)
+parser.add_argument("--quick", action="store_true", help="Short smoke checks without a row comparison")
+args = parser.parse_args()
+binary = args.binary.resolve()
 
-def measure(cache, *args, workers=4):
-    env = dict(os.environ, TYGO_CACHE=str(cache), GOMAXPROCS=str(workers))
-    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
-    start = time.perf_counter()
-    result = subprocess.check_output([binary, *args], cwd=root, env=env, text=True)
-    wall = time.perf_counter() - start
-    cpu = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime - usage.ru_utime
-    return wall * 1000, cpu / wall, result
 
-with tempfile.TemporaryDirectory() as temp:
-    path = pathlib.Path(temp)
-    for workers in (1, 2, 4):
-        args = ("bench", "examples/bench.tg")
-        measure(path, *args, workers=workers)
-        samples = [measure(path, *args, workers=workers) for _ in range(3)]
-        for _, _, out in samples:
-            assert out.count("4999999900000000") == 2
-        wall, ratio, out = sorted(samples)[1]
-        print(f"{workers} workers, median process {wall:.2f} ms, user/wall {ratio:.2f}")
-        print(out.strip())
-    for label, src in (("tiny", root / "examples/main.tg"), ("many", path / "many.tg")):
-        if label == "many":
-            src.write_text("".join(f"function sample{i}():i64{{return {i}}}\n" for i in range(80)) +
-                           "function main(){" + "".join(f"sample{i}();" for i in range(80)) + "}")
-        cold, warm = [], []
-        for i in range(15):
-            cache = path / f"{label}{i}"
-            cold.append(measure(cache, "run", src)[0])
-            warm.append(measure(cache, "run", src)[0])
-        print(f"{label} median startup through exit, cold {statistics.median(cold):.2f} ms, warm {statistics.median(warm):.2f} ms")
+def run(output, script, label, options):
+    command = [sys.executable, "-B", root / "benchmarks" / (script + ".py"), binary,
+               "--csv", output / (label + ".csv"), *options]
+    result = subprocess.run(command, text=True, stdout=subprocess.PIPE, check=True)
+    (output / (label + ".txt")).write_text(result.stdout)
+    print(result.stdout, end="", flush=True)
+
+
+def suite(output):
+    output.mkdir(parents=True, exist_ok=True)
+    run(output, "compare", "controlled", ["--rounds", "3", "--size", "5000000"] if args.quick else [])
+    run(output, "tiering", "tiering", ["--rounds", "2"] if args.quick else [])
+    run(output, "simulation", "simulation", ["--rounds", "2"] if args.quick else ["--compare-rows"])
+    if not args.quick:
+        run(output, "promotion", "promotion", [])
+        pairs = subprocess.check_output([sys.executable, "-B", root / "benchmarks/pairs.py", output], text=True)
+        (output / "pairs.txt").write_text(pairs)
+        print(pairs, end="", flush=True)
+
+
+if args.output:
+    suite(args.output)
+else:
+    with tempfile.TemporaryDirectory() as work:
+        suite(pathlib.Path(work))

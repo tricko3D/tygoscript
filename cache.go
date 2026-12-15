@@ -10,9 +10,10 @@ import (
 	"slices"
 	"sync"
 	"syscall"
+	isa "tygo/internal/machine"
 )
 
-const bundleHeader = "TYGOA64\x01"
+const bundleHeader = isa.BundleHeader
 
 type storedFunction struct {
 	score uint32
@@ -20,6 +21,7 @@ type storedFunction struct {
 }
 type bundle map[[32]byte]storedFunction
 type codeCache struct {
+	arena    codeArena
 	once     sync.Once
 	machines map[[32]byte]*machine
 	saved    bundle
@@ -43,11 +45,10 @@ func (c *codeCache) close() {
 	defer func() {
 		for _, m := range c.machines {
 			for i := range m.images {
-				if img := m.images[i].Swap(nil); img != nil {
-					release(img.base, len(img.code))
-				}
+				m.images[i].Store(nil)
 			}
 		}
+		c.arena.close()
 	}()
 	if c.path == "" {
 		return
@@ -192,7 +193,7 @@ func decodeBundle(b []byte, path string) bundle {
 				return nil
 			}
 			size, count := read(), read()
-			if count*8+size > len(b) || size%4 != 0 {
+			if count*8+size > len(b) || size%isa.Alignment != 0 {
 				return nil
 			}
 			if size == 0 && count == 0 {
@@ -201,7 +202,7 @@ func decodeBundle(b []byte, path string) bundle {
 			entries := make(map[int]int, count)
 			for range count {
 				pc, offset := read(), read()
-				if _, dup := entries[pc]; dup || offset%4 != 0 || offset >= size {
+				if _, dup := entries[pc]; dup || offset%isa.Alignment != 0 || offset >= size {
 					return nil
 				}
 				entries[pc] = offset

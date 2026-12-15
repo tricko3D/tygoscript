@@ -21,7 +21,8 @@ func primitive(t string) bool {
 	case "string", "bool", "Atomic", "Mutex", "number":
 		return true
 	}
-	return integer(t) || floating(t)
+	arity, ok := libraryTypes[t]
+	return ok && arity == 0 || integer(t) || floating(t)
 }
 func builtinArity(t string) int {
 	switch t {
@@ -32,7 +33,7 @@ func builtinArity(t string) int {
 	case "Result", "Union":
 		return 2
 	}
-	return 0
+	return libraryTypes[t]
 }
 func (p *program) managed(t string) bool {
 	return !integer(t) && !floating(t) && t != "bool" && t != "void"
@@ -63,11 +64,28 @@ func typeArgs(t string) []string {
 }
 func typeName(t string) string        { name, _, _ := strings.Cut(t, "<"); return name }
 func parts(t string) (string, string) { args := typeArgs(t); return args[0], args[1] }
+
+const maxTypeBytes = 16384
+
 func typeKey(name string, args []string) string {
 	if len(args) == 0 {
 		return name
 	}
 	return name + "<" + strings.Join(args, ",") + ">"
+}
+
+func checkedTypeKey(name string, args []string, at syntax.Pos) string {
+	n := len(name)
+	if len(args) != 0 {
+		n += len(args) + 1
+	}
+	for _, s := range args {
+		n += len(s)
+	}
+	if n > maxTypeBytes {
+		at.Fail("type size limit")
+	}
+	return typeKey(name, args)
 }
 func (p *program) resolveType(mod string, t syntax.Type, sub map[string]string) string {
 	if t.Name == "" {
@@ -78,6 +96,9 @@ func (p *program) resolveType(mod string, t syntax.Type, sub map[string]string) 
 			t.Fail("type parameter does not take arguments")
 		}
 		return x
+	}
+	if t.Name == "void" {
+		t.Fail("void is not a value type")
 	}
 	if primitive(t.Name) {
 		if len(t.Args) != 0 {
@@ -97,132 +118,59 @@ func (p *program) resolveType(mod string, t syntax.Type, sub map[string]string) 
 		if len(args) == 0 || arity > 0 && len(args) != arity {
 			t.Fail("wrong type argument count for " + t.Name)
 		}
-		return typeKey(t.Name, args)
+		if t.Name == "Map" && !validKey(args[0]) {
+			t.Fail("invalid map key " + args[0])
+		}
+		return checkedTypeKey(t.Name, args, t.Pos)
 	}
-	key := p.resolveName(mod, t.Name)
-	if a, ok := p.aliases[key]; ok {
-		if len(args) != 0 {
-			t.Fail("unexpected type argument for " + key)
-		}
-		if p.expanding[key] {
-			t.Fail("cyclic alias " + key)
-		}
-		p.expanding[key] = true
-		resolved := p.resolveType(p.symbols[key].module, a, nil)
-		delete(p.expanding, key)
-		return resolved
+	key := p.resolveName(mod, t.Name, t.Pos)
+	if _, ok := p.aliases[key]; ok {
+		return p.instantiateAlias(key, args, t.Pos)
 	}
 	return p.instantiateRecord(key, args, t.Pos)
 }
-func (p *program) instantiateRecord(name string, args []string, at syntax.Pos) string {
-	template, ok := p.templates[name]
-	if !ok {
-		at.Fail("unknown type " + name)
+func substitute(t string, sub map[string]string, at syntax.Pos) string {
+	if len(sub) == 0 {
+		return t
 	}
-	if len(template.Generics) != len(args) {
-		at.Fail("wrong type argument count for " + name)
+	if value, ok := sub[t]; ok {
+		return value
 	}
-	key := typeKey(name, args)
-	if _, ok := p.records[key]; ok {
-		return key
+	if !strings.Contains(t, "<") {
+		return t
 	}
-	if len(p.records) > 4096 || len(p.resolving) > 128 || len(key) > 16384 {
-		at.Fail("record specialization limit")
+	args := typeArgs(t)
+	for i, child := range args {
+		args[i] = substitute(child, sub, at)
 	}
-	p.resolving[key] = true
-	defer delete(p.resolving, key)
-	module := p.symbols[name].module
-	sub := make(map[string]string)
-	r := record{at: template.Pos, kind: template.Kind, visibility: map[string]accessRule{}}
-	p.records[key] = r
-	for i, param := range template.Generics {
-		if param.Type.Name != "" {
-			constraint := p.resolveType(module, param.Type, nil)
-			if !p.assignable(args[i], constraint) {
-				at.Fail(args[i] + " does not implement " + constraint)
-			}
-		}
-		sub[param.Name] = args[i]
-	}
-	if template.Base.Name != "" {
-		r.base = p.resolveType(module, template.Base, sub)
-		if p.resolving[r.base] {
-			template.Fail("cyclic inheritance")
-		}
-		parent := p.records[r.base]
-		if r.kind != "class" || parent.kind != "class" {
-			template.Fail("extends requires a class")
-		}
-		r.fields = slices.Clone(parent.fields)
-		r.visibility = maps.Clone(parent.visibility)
-	}
-	for _, member := range template.Fields {
-		if _, ok := r.visibility[member.Name]; ok {
-			member.Fail("duplicate field " + member.Name)
-		}
-		if member.Access != "public" && r.kind == "interface" {
-			member.Fail("interface members must be public")
-		}
-		r.fields = append(r.fields, field{member.Name, p.resolveType(module, member.Type, sub)})
-		r.visibility[member.Name] = accessRule{key, member.Access}
-	}
-	for _, t := range template.Interfaces {
-		r.implements = append(r.implements, p.resolveType(module, t, sub))
-	}
-	p.records[key] = r
-	for _, method := range template.Methods {
-		if method.Access != "public" && r.kind == "interface" {
-			method.Fail("interface members must be public")
-		}
-		if _, dup := r.visibility[method.Name]; dup {
-			method.Fail("field and method conflict " + method.Name)
-		}
-		member := method.Name
-		if method.Accessor != "" {
-			member = method.Accessor + "#" + member
-		}
-		full := key + "." + member
-		if _, ok := p.defs[full]; ok {
-			method.Fail("duplicate method " + member)
-		}
-		d := p.signature(full, module, key, method, sub)
-		d.abstract = r.kind == "interface"
-		if len(d.generics) > 0 {
-			method.Fail("method type parameters require a generic record")
-		}
-		if member == "constructor" && (r.kind != "class" || d.ret != "void") {
-			method.Fail("constructor requires a class and must return void")
-		}
-		if method.Accessor == "get" && (len(d.params) != 1 || d.ret == "void") {
-			method.Fail("getter takes no arguments and returns a value")
-		}
-		if method.Accessor == "set" && (len(d.params) != 2 || d.ret != "void") {
-			method.Fail("setter takes one argument and returns void")
-		}
-		if base := p.method(r.base, member); base != "" && member != "constructor" {
-			parent := p.defs[base]
-			if !sameSignature(d, parent) || d.access != parent.access || d.access == "private" {
-				method.Fail("invalid override " + method.Name)
-			}
-		}
-		p.defs[full] = d
-	}
-	p.defaultConstructor(key, module)
-	return key
+	return checkedTypeKey(typeName(t), args, at)
 }
-func sameSignature(a, b decl) bool {
-	if a.ret != b.ret || len(a.params) != len(b.params) {
+func (p *program) sameSignature(a, b decl) bool {
+	if len(a.generics) != len(b.generics) || len(a.params) != len(b.params) {
+		return false
+	}
+	var sub map[string]string
+	if len(a.generics) != 0 {
+		sub = map[string]string{}
+		for i, g := range a.generics {
+			if !sameConstraint(substitute(p.constraints[g.t], sub, a.at), p.constraints[b.generics[i].t]) {
+				return false
+			}
+			sub[g.t] = b.generics[i].t
+		}
+	}
+	if substitute(a.ret, sub, a.at) != b.ret {
 		return false
 	}
 	for i := 1; i < len(a.params); i++ {
-		if a.params[i].t != b.params[i].t {
+		if substitute(a.params[i].t, sub, a.at) != b.params[i].t {
 			return false
 		}
 	}
 	return true
 }
 func (p *program) underlying(t string) string {
-	if c := p.constraints[t]; c != "" {
+	if c := p.constraints[t]; c != "" && p.records[c].kind == "interface" {
 		return c
 	}
 	return t
@@ -268,7 +216,7 @@ func (p *program) assignable(s, t string) bool {
 		}
 		name := strings.TrimPrefix(key, t+".")
 		actual, found := p.defs[p.method(s, name)]
-		if !found || actual.access != "public" || !sameSignature(d, actual) {
+		if !found || actual.access != "public" || !p.sameSignature(d, actual) {
 			return false
 		}
 	}
@@ -329,7 +277,10 @@ func (p *program) specialize(t string, sub map[string]string, at syntax.Pos) str
 	if builtinArity(name) == 0 {
 		return p.instantiateRecord(name, args, at)
 	}
-	return typeKey(name, args)
+	if name == "Map" && !validKey(args[0]) {
+		at.Fail("invalid map key " + args[0])
+	}
+	return checkedTypeKey(name, args, at)
 }
 func inference(formal, actual string, types map[string]string) {
 	if _, param := types[formal]; param {
@@ -349,7 +300,46 @@ func inference(formal, actual string, types map[string]string) {
 		inference(a[i], b[i], types)
 	}
 }
+func (p *program) inferConstraints(d decl, bindings map[string]string) {
+	for i := len(d.generics) - 1; i > 0; i-- {
+		param := d.generics[i].t
+		constraint := p.constraints[param]
+		if constraint == "" || bindings[param] == "" || !unresolved(constraint, bindings) {
+			continue
+		}
+		actual := p.underlying(bindings[param])
+		inference(constraint, actual, bindings)
+		for _, required := range p.records[constraint].fields {
+			for _, provided := range p.records[actual].fields {
+				if required.name == provided.name {
+					inference(required.t, provided.t, bindings)
+					break
+				}
+			}
+		}
+		if !unresolved(constraint, bindings) {
+			continue
+		}
+		for _, key := range slices.Sorted(maps.Keys(p.defs)) {
+			method := p.defs[key]
+			if method.owner != constraint || !method.abstract || len(method.generics) != 0 {
+				continue
+			}
+			impl, ok := p.defs[p.method(actual, strings.TrimPrefix(key, constraint+"."))]
+			if !ok || len(impl.generics) != 0 || len(impl.params) != len(method.params) {
+				continue
+			}
+			inference(method.ret, impl.ret, bindings)
+			for j := 1; j < len(method.params); j++ {
+				inference(method.params[j].t, impl.params[j].t, bindings)
+			}
+		}
+	}
+}
 func (p *program) checkBindings(d decl, args []string, at syntax.Pos) map[string]string {
+	return p.bindTypes(d, args, at, true)
+}
+func (p *program) bindTypes(d decl, args []string, at syntax.Pos, instantiate bool) map[string]string {
 	if len(d.generics) != len(args) {
 		at.Fail(fmt.Sprintf("expected %d type arguments, got %d", len(d.generics), len(args)))
 	}
@@ -358,10 +348,22 @@ func (p *program) checkBindings(d decl, args []string, at syntax.Pos) map[string
 		if args[i] == "" {
 			at.Fail("cannot infer type argument " + g.name)
 		}
-		if constraint := p.constraints[g.t]; constraint != "" && !p.assignable(args[i], constraint) {
-			at.Fail(args[i] + " does not implement " + constraint)
+		if args[i] == "void" {
+			at.Fail("void is not a value type")
+		}
+		if constraint := p.constraints[g.t]; constraint != "" {
+			if instantiate {
+				constraint = p.specialize(constraint, sub, at)
+			} else {
+				constraint = substitute(constraint, sub, at)
+			}
+			p.requireConstraint(args[i], constraint, at)
 		}
 		sub[g.t] = args[i]
 	}
 	return sub
+}
+
+func validKey(t string) bool {
+	return integer(t) || t == "string" || t == "bool" || strings.HasPrefix(t, "$")
 }

@@ -13,7 +13,7 @@
 >
 > The [original experiment prompt](docs/original-prompt.md) is preserved for transparency. See [experiments and measurements](docs/experiments.md) and [coverage and limitations](docs/status.md) for the recorded evidence and outstanding work.
 
-Tygo is an experimental statically typed native language for trusted programs. This implementation targets **Apple Silicon macOS** with Go 1.25.6, cgo and Apple Clang. It generates AArch64 instructions directly. There is no source translation step. The runtime links the Go scheduler and collector. See [coverage and limitations](docs/status.md) before relying on it.
+Tygo is a statically typed native language for trusted programs. It emits AArch64 and x86-64 machine code directly on macOS and links the Go scheduler and tracing collector. The reference environment is Apple Silicon with Go 1.25.6, cgo, Apple Clang and the macOS SDK. The x86-64 target has been exercised through Rosetta. See [coverage and limitations](docs/status.md) for what has been verified.
 
 ## Background
 
@@ -39,7 +39,7 @@ tygo bench
 tygo fmt
 ```
 
-From the repository root, `./verify` also runs the compiler tests, race detector, C embedding and dynamic linking tests and process benchmarks. This needs Git and Python 3 for fixtures and timing. For direct Go commands in the restricted workspace, first run `. ./env.sh`. The binaries built by `./build` and `./host/build` can be regenerated.
+From the repository root, `./verify` runs the compiler tests, race detector, C embedding and dynamic linking tests, code inspection and short process benchmarks. Use `./verify --full` for repeated measurements, additional build configurations and translated x86-64 checks on Apple Silicon. This needs Git and Python 3 for fixtures and timing. For direct Go commands in the restricted workspace, first run `. ./env.sh`. The binaries built by `./build` and `./host/build` can be regenerated.
 
 ## Coroutines
 
@@ -59,28 +59,20 @@ function main() {
 
 ## Packages
 
-Run commands in the directory containing `tygo.toml`. Without explicit files the CLI loads its top-level .tg files, enabled feature files and workspace members. Test and benchmark entry points start with `test` and `bench` respectively. The formatter rewrites indentation and trailing whitespace in place. It handles ordinary line-oriented code. Multiline comments and literals are outside its supported input.
+Run commands in the directory containing `tygo.toml`. Use `tygo lock` to validate the dependency graph and publish `tygo.lock`. Ordinary commands check the pins. The [examples](examples/tygo.toml) use a path dependency and a [file-local import](examples/imports.tg). Packages also support Git revisions, version requirements, feature flags and workspace members. See the [package and CLI guide](docs/packages.md).
 
-```toml
-[package]
-name = "sandbox"
-version = "0.1.0"
-[dependencies.geometry]
-path = "lib"
-version = "1.0.0"
-[features]
-debug = "extra/debug.tg"
-[workspace]
-members = ["tools"]
-```
-
-Use `tygo lock` to resolve exact release versions and write a JSON `tygo.lock`. Replace path with a quoted `git` URL and optional quoted `rev` for Git. A normal build clones and checks out the pinned commit, then verifies content hashes. Local changes require a fresh lock. Enable comma-separated names via `TYGO_FEATURES`. The manifest parser supports this table and double-quoted string subset of TOML, one assignment per line, whole-line comments and single-line JSON-compatible member arrays. Workspace files share a module. See [the example import](examples/imports.tg).
+Test and benchmark functions start with `test` and `bench`. Use `tygo test --filter Imports` to select tests, `tygo bench --warmup 8 --count 9` for repeated timings and `tygo fmt --check` to verify formatting without writing files.
 
 ## Developer guide
 
 - [Research and development roadmap](roadmap.md)
 - [Original experiment prompt](docs/original-prompt.md)
 - [Language and runtime contracts](docs/language.md)
-- [Compiler, runtime and C ABI](docs/architecture.md)
+- [Compiler and runtime](docs/architecture.md)
+- [Standard library](docs/library.md)
+- [Native integration and C ABI](docs/embedding.md)
+- [Packages and CLI](docs/packages.md)
+- [Audit notebook](docs/audit/record.md)
+- [Agent workflow and evidence preservation](AGENTS.md)
 - [Experiments and measurements](docs/experiments.md)
 - [Traceability and remaining work](docs/status.md)

@@ -83,6 +83,9 @@ int main(void) {
     TygoValue out = {0};
     failure(TygoCall(module, "local", NULL, 0, &out), "unknown exported");
     failure(TygoCall(module, "tagged", NULL, 1, &out), "argument vector");
+    TygoValue args[] = {{.kind=TYGO_F64, .real=17}, {.kind=TYGO_I32, .bits=3}};
+    failure(TygoCall(module, "transform", args, 2, &args[1]), "distinct output");
+    assert(args[1].kind == TYGO_I32 && args[1].bits == 3);
     success(TygoCall(module, "busy", NULL, 0, &out));
     assert(out.kind == TYGO_VOID);
     TygoValue arg = {.kind=TYGO_I64, .bits=INT64_MAX};

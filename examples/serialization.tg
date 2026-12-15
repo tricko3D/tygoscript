@@ -1,0 +1,33 @@
+import { encodeJson, decodeJson } from "std/json";
+
+struct Packet<T> {
+  id: u64;
+  label: string;
+  payload: T;
+  flag: bool?;
+}
+
+function roundTrip(p: Packet<Array<number>>): Result<Packet<Array<number>>, string> {
+  let text = encodeJson(p)?;
+  return decodeJson<Packet<Array<number>>>(text);
+}
+
+function testTypedJSON() {
+  let data = array<number>(3);
+  data[0] = 9007199254740993;
+  data[1] = -0.0;
+  data[2] = 0.25;
+  let p = Packet<Array<number>>(18446744073709551615, "ναυτική", data, None);
+  let result = roundTrip(p);
+  assert(match (result) {
+    Ok({ id, label, payload, flag: None }) => id == p.id && label == p.label &&
+      payload[0] == 9007199254740993 && payload[0] != 9007199254740992.0 &&
+      1.0 / f64(payload[1]) < 0 && payload[2] == 0.25,
+    Ok(_) => false,
+    Err(_) => false
+  });
+  assert(match (decodeJson<i8>("128")) {
+    Err(_) => true,
+    Ok(_) => false
+  });
+}

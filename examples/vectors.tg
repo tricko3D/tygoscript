@@ -1,0 +1,27 @@
+type Scalar = i8 | i16 | i32 | i64 | u8 | u16 | u32 | u64 | f32 | f64 | number;
+
+struct Vector<T extends Scalar> {
+  x: T;
+  y: T;
+
+  dot(other: Vector<T>): T {
+    return this.x * other.x + this.y * other.y;
+  }
+}
+
+function squaredLength<T extends Scalar>(v: Vector<T>): T {
+  return v.dot(v);
+}
+
+function testVectors() {
+  let a = Vector<f32>(3, 4);
+  let b = Vector<i16>(3, 4);
+  assert(squaredLength(a) == 25);
+  assert(squaredLength(b) == 25);
+  assert(sizeOf<Vector<f32>>() == 8);
+  assert(sizeOf<Vector<i16>>() == 4);
+  let packed = array<Vector<i16>>(2, b);
+  assert(packed[0].dot(packed[1]) == 25);
+  let exact = Vector<number>(4000000000, 0);
+  assert(squaredLength(exact) == 16000000000000000000);
+}

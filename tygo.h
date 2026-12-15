@@ -21,7 +21,8 @@ typedef enum {
     TYGO_F32,
     TYGO_F64,
     TYGO_STRING,
-    TYGO_RECORD
+    TYGO_RECORD,
+    TYGO_HANDLE
 } TygoKind;
 
 typedef struct {
@@ -38,6 +39,9 @@ char *TygoBind(size_t host, char *name, char *signature, void *target);
 char *TygoEval(size_t host, char *source, long long *out);
 char *TygoCompile(size_t host, char *source, size_t *module);
 char *TygoCall(size_t module, char *name, TygoValue *args, size_t count, TygoValue *out);
+char *TygoRetain(size_t module, TygoValue *value, TygoValue *out);
+char *TygoHandleType(size_t module, TygoValue *value, TygoValue *out);
+char *TygoInvoke(size_t module, TygoValue *function, TygoValue *args, size_t count, TygoValue *out);
 char *TygoUnload(size_t module);
 void TygoDispose(TygoValue *value);
 void TygoFree(char *message);

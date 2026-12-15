@@ -8,15 +8,19 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"strconv"
 	"sync"
 	"sync/atomic"
+	isa "tygo/internal/machine"
 	"unsafe"
 )
 
 const (
-	compilerVersion = "0.2.0"
-	cacheSchema     = "arm64-darwin-leaf-v13"
-	hotThreshold    = 8
+	compilerVersion      = "0.2.0"
+	cacheSchema          = "darwin-leaf-v18"
+	hotThreshold         = 8
+	serviceLoopThreshold = 256
+	pollInterval         = 65535
 )
 
 type policy uint8
@@ -48,11 +52,11 @@ type machine struct {
 }
 
 func compilerIdentity() string {
-	id := compilerVersion + "/" + cacheSchema + "/" + runtime.Version() + "/" + runtime.GOOS + "/" + runtime.GOARCH
+	id := compilerVersion + "/rows=" + os.Getenv("TYGO_PACKED_ROWS") + "/loop=" + os.Getenv("TYGO_HOT_LOOP") + "/" + cacheSchema + "/" + runtime.Version() + "/" + runtime.GOOS + "/" + runtime.GOARCH + fmt.Sprintf("/%s/%x", isa.Features, imageIdentity())
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, setting := range info.Settings {
 			switch setting.Key {
-			case "GOARM64", "GOEXPERIMENT", "-tags", "-race", "-asan", "-msan", "vcs.revision", "vcs.modified":
+			case "GOARM64", "GOAMD64", "GOEXPERIMENT", "-tags", "-race", "-asan", "-msan", "vcs.revision", "vcs.modified":
 				id += "/" + setting.Key + "=" + setting.Value
 			}
 		}
@@ -61,7 +65,7 @@ func compilerIdentity() string {
 }
 
 func (p *program) shape(t string) string {
-	if p.records[t].kind == "class" || t == "string" || t == "Atomic" || t == "Mutex" || is(t, "Array") || is(t, "Channel") || is(t, "Fn") {
+	if p.records[t].kind == "class" || t == "string" || t == "Atomic" || t == "Mutex" || sequence(t) || is(t, "Map") || is(t, "Channel") || is(t, "Fn") {
 		return "@ref"
 	}
 	return t
@@ -71,6 +75,15 @@ func (p *program) machineKey(f *fn) [32]byte {
 	add := func(i int) { data = binary.LittleEndian.AppendUint32(data, uint32(i)) }
 	text := func(s string) { add(len(s)); data = append(data, s...) }
 	text(f.family)
+	if a := f.access; a != nil {
+		add(a.slot + 1)
+		add(a.width)
+		add(int(boolean(a.write).bits))
+		add(int(a.fields))
+		add(int(a.mutable))
+	} else {
+		add(0)
+	}
 	add(f.params)
 	text(p.shape(f.result))
 	add(len(f.types))
@@ -96,6 +109,10 @@ func (p *program) machineKey(f *fn) [32]byte {
 		add(o.b)
 		data = binary.LittleEndian.AppendUint64(data, o.imm)
 		text(o.name)
+		add(len(o.typeArgs))
+		for _, t := range o.typeArgs {
+			text(t)
+		}
 		add(len(o.args))
 		for _, slot := range o.args {
 			add(slot)
@@ -117,13 +134,21 @@ func (p *program) link() {
 		panic("TYGO_TIER must be auto, 0 or 1")
 	}
 	c := &codeCache{machines: map[[32]byte]*machine{}, trace: os.Getenv("TYGO_TRACE") != ""}
+	var hotLoop uint32
+	if limit := os.Getenv("TYGO_HOT_LOOP"); limit != "" {
+		value, err := strconv.ParseUint(limit, 10, 16)
+		if err != nil || value == 0 {
+			panic("TYGO_HOT_LOOP must be an integer from 1 to 65535")
+		}
+		hotLoop = uint32(value)
+	}
 	root := os.Getenv("TYGO_CACHE")
 	if root == "" {
 		if dir, err := os.UserCacheDir(); err == nil {
 			root = filepath.Join(dir, "tygo")
 		}
 	}
-	if root != "" && root != "off" {
+	if root != "" && root != "off" && imageIdentity() != ([16]byte{}) {
 		identity := sha256.Sum256(append(p.sourceHash.Sum(nil), compilerIdentity()...))
 		c.path = filepath.Join(root, fmt.Sprintf("%x.tgc", identity))
 	}
@@ -133,6 +158,10 @@ func (p *program) link() {
 			panic("unverified function " + f.name)
 		}
 		p.plan(f)
+		f.loopBudget = hotLoop
+		if f.loopBudget == 0 {
+			f.loopBudget = f.promotionBudget()
+		}
 		key := p.machineKey(f)
 		m := c.machines[key]
 		if m == nil {
@@ -182,10 +211,10 @@ func (f *fn) compile(backedge bool) *executable {
 	if !hit {
 		record = f.generate(tier)
 	}
-	img := &executable{record, install(record.code), tier, hit}
+	img := &executable{record, c.arena.install(record.code), tier, hit}
 	m.images[tier].Store(img)
 	if c.trace {
-		fmt.Fprintf(os.Stderr, "%s tier=%d bytes=%d cache=%v\n", f.name, tier, len(record.code), hit)
+		fmt.Fprintf(os.Stderr, "%s tier=%d bytes=%d cache=%v key=%x sha256=%x\n", f.name, tier, len(record.code), hit, m.key, sha256.Sum256(record.code))
 	}
 	return img
 }

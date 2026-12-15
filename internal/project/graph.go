@@ -43,6 +43,7 @@ type solver struct {
 	previous     map[string]Pin
 	repositories map[string]*repository
 	loaded       map[string]*node
+	late         map[string][]request
 }
 
 func (s *solver) localPath(path string) string {
@@ -188,6 +189,7 @@ func (s *solver) expand(selected map[string]*node) (*graph, error) {
 				q := request{name, d, src}
 				g.requests[k] = append(g.requests[k], q)
 				if target := selected[k]; target != nil {
+					s.observe(q)
 					if !q.matches(target) {
 						return nil, fmt.Errorf("%s requires %s %s from %s, selected %s from %s", name, k, d.version, src.id, target.version, target.id)
 					}
@@ -231,6 +233,61 @@ func (g *graph) acyclic() error {
 	}
 	return nil
 }
+func (s *solver) observe(q request) {
+	if !s.Update || q.src.git == "" || q.spec.rev == "" && q.spec.version == "" {
+		return
+	}
+	if s.late == nil {
+		s.late = map[string][]request{}
+	}
+	for _, prior := range s.late[q.src.id] {
+		if q.spec.name == prior.spec.name && q.spec.rev == prior.spec.rev && q.spec.version == prior.spec.version {
+			return
+		}
+	}
+	s.late[q.src.id] = append(s.late[q.src.id], q)
+}
+
+func (s *solver) alternatives(requests []request, offset int, choices []revision) ([]revision, int) {
+	src := requests[0].src.id
+	hints := s.late[src]
+	for _, q := range hints[offset:] {
+		if q.spec.name != requests[0].spec.name {
+			continue
+		}
+		options, err := s.candidates(append(slices.Clone(requests), q))
+		if err != nil {
+			continue
+		}
+		for _, c := range options {
+			if !slices.Contains(choices, c) {
+				choices = append(choices, c)
+			}
+		}
+	}
+	return choices, len(hints)
+}
+
+func (g *graph) resolutionOrder() []string {
+	names := sorted(g.requests)
+	rank := func(name string) int {
+		if g.selected[name] != nil {
+			return 0
+		}
+		if g.requests[name][0].src.git == "" {
+			return 1
+		}
+		for _, q := range g.requests[name] {
+			if q.spec.rev != "" {
+				return 2
+			}
+		}
+		return 3
+	}
+	slices.SortStableFunc(names, func(a, b string) int { return rank(a) - rank(b) })
+	return names
+}
+
 func (s *solver) solve(selected map[string]*node) (*graph, error) {
 	g, err := s.expand(selected)
 	if err != nil {
@@ -239,12 +296,10 @@ func (s *solver) solve(selected map[string]*node) (*graph, error) {
 	if err = g.acyclic(); err != nil {
 		return nil, err
 	}
-	for _, name := range sorted(g.requests) {
+	var unavailable error
+	for _, name := range g.resolutionOrder() {
 		requests := g.requests[name]
 		if selected[name] != nil {
-			if err = s.verifyRevision(selected[name], requests); err != nil {
-				return nil, err
-			}
 			continue
 		}
 		origin := requests[0].src
@@ -264,7 +319,15 @@ func (s *solver) solve(selected map[string]*node) (*graph, error) {
 			}
 		}
 		var failure error
-		for _, rev := range revisions {
+		hints := 0
+		for i := 0; ; i++ {
+			if i == len(revisions) {
+				revisions, hints = s.alternatives(requests, hints, revisions)
+				if i == len(revisions) {
+					break
+				}
+			}
+			rev := revisions[i]
 			var n *node
 			if origin.git != "" {
 				n, err = s.checkout(origin, rev)
@@ -292,9 +355,18 @@ func (s *solver) solve(selected map[string]*node) (*graph, error) {
 			failure = err
 		}
 		if failure == nil {
-			failure = fmt.Errorf("no version satisfies all constraints")
+			unavailable = fmt.Errorf("cannot resolve %s: no version satisfies all constraints", name)
+			continue
 		}
 		return nil, fmt.Errorf("cannot resolve %s: %w", name, failure)
+	}
+	if unavailable != nil {
+		return nil, unavailable
+	}
+	for _, name := range sorted(g.requests) {
+		if err := s.verifyRevision(selected[name], g.requests[name]); err != nil {
+			return nil, err
+		}
 	}
 	return g, nil
 }

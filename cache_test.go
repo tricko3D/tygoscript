@@ -148,7 +148,7 @@ func TestReadOnlyCache(t *testing.T) {
 	}
 }
 func FuzzDecodeBundle(f *testing.F) {
-	f.Add([]byte("TYGOA64\x01\x00\x00\x00\x00"))
+	f.Add([]byte(bundleHeader + "\x00\x00\x00\x00"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		sum := checksum("check", data)
 		decodeBundle(append(sum[:], data...), "check")

@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
+	"tygo/internal/project"
 )
 
 func compileSource(t testing.TB, src string) *program {
@@ -107,22 +109,32 @@ func TestPackages(t *testing.T) {
 	write := func(p, s string) { must(0, os.WriteFile(filepath.Join(dir, p), []byte(s), 0644)) }
 	write("lib/tygo.toml", "[package]\nname=\"dep\"\nversion=\"1.0.0\"")
 	write("lib/f.tg", "export function value():i64{return 123}")
+	t.Setenv("TYGO_HOME", t.TempDir())
+	t.Setenv("TYGO_FEATURES", "")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	git := func(dir string, args ...string) {
+		c := exec.Command("git", args...)
+		c.Dir = dir
+		if data, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, data)
+		}
+	}
 	git("lib", "init", "-q")
 	git("lib", "add", ".")
 	commit := func() {
-		git("lib", "-c", "user.name=Tygo", "-c", "user.email=test@example.invalid", "commit", "--no-gpg-sign", "-qam", "fixture")
+		git("lib", "-c", "user.name=Tygo", "-c", "user.email=test@example.invalid", "commit", "--no-gpg-sign", "-qam", "fixture", "-m", "Co-authored-by: Codex <codex@openai.com>")
 	}
 	commit()
 	for _, mode := range []string{"git", "path"} {
 		write("tygo.toml", "[package]\nname=\"app\"\nversion=\"1.0.0\"\n[dependencies.dep]\nversion=\"1.0.0\"\n"+mode+"=\"lib\"")
-		newProgram().resolve(true)
+		cli([]string{"lock"})
 		if mode == "git" {
 			write("lib/f.tg", "export function value():i64{return 456}")
 			commit()
 		}
 		m := newProgram()
 		defer m.close()
-		m.resolve(false)
+		m.include(must(project.Resolve(".", defaultOptions())), "app")
 		m.parse("import {value} from \"dep\";function main():i64{return value()}")
 		m.check()
 		want := uint64(123)
@@ -134,7 +146,7 @@ func TestPackages(t *testing.T) {
 		}
 	}
 	write("lib/f.tg", "")
-	rejects(t, func() { newProgram().resolve(false) }, "dependency changed")
+	rejects(t, func() { cli([]string{"check"}) }, "dependency changed")
 }
 func TestConcurrentGC(t *testing.T) {
 	isolate(t)
@@ -225,7 +237,13 @@ func TestFeatureWorkspace(t *testing.T) {
 	must(0, os.WriteFile("part/a.tg", nil, 0644))
 	must(0, os.WriteFile("tygo.toml", []byte("[package]\nname=\"test\"\nversion=\"1.0.0\"\n[features]\nextra=\"extra/code.tg\"\n[workspace]\nmembers=[\"part\"]"), 0644))
 	t.Setenv("TYGO_FEATURES", "extra")
-	paths := newProgram().resolve(false)
+	must(0, os.Mkdir("extra", 0755))
+	must(0, os.WriteFile("extra/code.tg", nil, 0644))
+	files := must(project.Resolve(".", defaultOptions())).Packages["test"].Files
+	var paths []string
+	for _, f := range files {
+		paths = append(paths, f.Path)
+	}
 	if strings.Join(paths, ",") != "extra/code.tg,part/a.tg" {
 		t.Fatal(paths)
 	}

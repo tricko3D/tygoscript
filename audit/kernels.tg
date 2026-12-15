@@ -1,0 +1,34 @@
+class Counter {
+  n: i64;
+  advance(by: i64) {
+    this.n += by;
+  }
+}
+
+function classLoop(c: Counter): i64 {
+  for (let i = 0; i < 1000; i++) {
+    c.advance(i);
+  }
+  return c.n;
+}
+
+function arrayLoop(items: Array<i64>): i64 {
+  for (let i = 0; i < length(items); i++) {
+    items[i] = i * 7;
+  }
+  return items[999];
+}
+
+function adaptiveLoop(x: number): number {
+  for (let i = 0; i < 1000; i++) {
+    x += 3;
+  }
+  return x;
+}
+
+function main() {
+  print(classLoop(Counter(0)));
+  print(arrayLoop(array<i64>(1000)));
+  print(adaptiveLoop(2));
+  print(adaptiveLoop(0.5));
+}

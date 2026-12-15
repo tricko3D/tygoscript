@@ -1,0 +1,14 @@
+fuzz: elapsed: 0s, gathering baseline coverage: 0/6 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 6/6 completed, now fuzzing with 3 workers
+fuzz: elapsed: 3s, execs: 4805 (1601/sec), new interesting: 17 (total: 23)
+fuzz: elapsed: 6s, execs: 4805 (0/sec), new interesting: 17 (total: 23)
+fuzz: elapsed: 9s, execs: 4805 (0/sec), new interesting: 17 (total: 23)
+fuzz: elapsed: 10s, execs: 4810 (5/sec), new interesting: 17 (total: 23)
+--- FAIL: FuzzParse (10.10s)
+    fuzzing process hung or terminated unexpectedly while minimizing: EOF
+    Failing input written to testdata/fuzz/FuzzParse/b95b832f31e603fc
+    To re-run:
+    go test -run=FuzzParse/b95b832f31e603fc
+FAIL
+exit status 1
+FAIL	tygo/internal/syntax	10.337s

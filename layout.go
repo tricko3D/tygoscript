@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"math"
+	"slices"
 	"strconv"
 	"sync"
 )
@@ -15,6 +16,8 @@ type layout struct {
 	typ               string
 	stride, alignment int
 	columns           []column
+	native, exposed   bool
+	nodes, depth      int
 }
 type array struct {
 	mu     sync.RWMutex
@@ -33,11 +36,21 @@ func (p *program) layout(t string) layout {
 	return l
 }
 func (p *program) packedLayout(t string, active map[string]bool) (layout, bool) {
-	l := layout{typ: t, alignment: 1}
+	if saved, ok := p.layouts.Load(t); ok {
+		l := saved.(layout)
+		return l, l.stride != 0
+	}
+	l, fixed := p.computeLayout(t, active)
+	p.layouts.Store(t, l)
+	return l, fixed
+}
+func (p *program) computeLayout(t string, active map[string]bool) (layout, bool) {
+	l := layout{typ: t, alignment: 1, native: true, exposed: true, nodes: 1, depth: 1}
 	switch {
 	case t == "bool":
 		l.stride = 1
 	case t == "number":
+		l.native, l.exposed = false, false
 		l.stride = 16
 		l.alignment = 8
 	case integer(t) || floating(t):
@@ -51,6 +64,9 @@ func (p *program) packedLayout(t string, active map[string]bool) (layout, bool) 
 		active[t] = true
 		defer delete(active, t)
 		fields := p.records[t].fields
+		_, custom := p.defs[t+".constructor"]
+		l.native = len(fields) > 0
+		l.exposed = l.native && !custom
 		if is(t, "Option") {
 			fields = []field{{"payload", inner(t)}}
 			l.stride = 1
@@ -60,17 +76,21 @@ func (p *program) packedLayout(t string, active map[string]bool) (layout, bool) 
 			if !ok {
 				return layout{}, false
 			}
+			l.nodes = min(maxABINodes+1, l.nodes+child.nodes)
+			l.depth = max(l.depth, child.depth+1)
+			l.native = l.native && child.native
+			l.exposed = l.exposed && child.exposed && p.records[t].visibility[f.name].access == "public"
 			l.alignment = max(l.alignment, child.alignment)
 			offset := align(l.stride, child.alignment)
 			if offset < 0 || child.stride > math.MaxInt-offset {
-				panic("record size overflow")
+				p.records[t].at.Fail("record size overflow")
 			}
 			l.columns = append(l.columns, column{offset, child})
 			l.stride = offset + child.stride
 		}
 		l.stride = align(max(1, l.stride), l.alignment)
 		if l.stride < 0 {
-			panic("record size overflow")
+			p.records[t].at.Fail("record size overflow")
 		}
 	default:
 		return layout{}, false
@@ -156,15 +176,17 @@ func (l layout) load(row []byte) val {
 		return val{ref: &obj{kind: l.typ, fields: fields, value: true}}
 	}
 }
-func (p *program) defaultable(t string) bool {
-	if numeric(t) || t == "bool" || t == "string" || is(t, "Option") {
+func (p *program) defaultable(t string) bool { return p.zeroAllowed(t, map[string]bool{}) }
+func (p *program) zeroAllowed(t string, seen map[string]bool) bool {
+	if seen[t] || numeric(t) || t == "bool" || t == "string" || is(t, "Option") {
 		return true
 	}
-	if p.records[t].kind != "struct" {
+	if _, ctor := p.defs[t+".constructor"]; p.records[t].kind != "struct" || ctor {
 		return false
 	}
+	seen[t] = true
 	for _, f := range p.records[t].fields {
-		if !p.defaultable(f.t) {
+		if !p.zeroAllowed(f.t, seen) {
 			return false
 		}
 	}
@@ -186,7 +208,7 @@ func (p *program) zero(t string) val {
 	}
 	return val{}
 }
-func (p *program) allocateArray(t string, n uint64, initial *val) *array {
+func (p *program) reserveArray(t string, n uint64) *array {
 	if int(n) < 0 {
 		panic("negative array length")
 	}
@@ -200,13 +222,17 @@ func (p *program) allocateArray(t string, n uint64, initial *val) *array {
 		a.data = make([]byte, int(n)*l.stride)
 	} else {
 		a.values = make([]val, int(n))
-		if initial == nil {
-			if !p.defaultable(t) {
-				panic("array requires initializer")
-			}
-			v := p.zero(t)
-			initial = &v
+	}
+	return a
+}
+func (p *program) allocateArray(t string, n uint64, initial *val) *array {
+	a := p.reserveArray(t, n)
+	if a.format.stride == 0 && initial == nil && n != 0 {
+		if !p.defaultable(t) {
+			panic("array requires initializer")
 		}
+		v := p.zero(t)
+		initial = &v
 	}
 	if initial != nil {
 		for i := range n {
@@ -224,7 +250,7 @@ func (a *array) storeValue(i uint64, x val) {
 	if i >= uint64(a.count) {
 		panic("array index out of bounds")
 	}
-	if a.values != nil {
+	if a.format.stride == 0 {
 		a.values[i] = x.clone()
 		return
 	}
@@ -233,11 +259,68 @@ func (a *array) storeValue(i uint64, x val) {
 func (a *array) load(i uint64) val {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
+	return a.loadValue(i)
+}
+func (a *array) row(i uint64, columns int) []byte {
 	if i >= uint64(a.count) {
 		panic("array index out of bounds")
 	}
-	if a.values != nil {
+	if a.format.stride == 0 || len(a.format.columns) != columns {
+		panic("array layout mismatch")
+	}
+	start := int(i) * a.format.stride
+	return a.data[start : start+a.format.stride]
+}
+func (a *array) readRow(i uint64, dst []uint64) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	row := a.row(i, len(dst))
+	for j, field := range a.format.columns {
+		dst[j] = field.value.load(row[field.offset:]).bits
+	}
+}
+func (a *array) writeRow(i uint64, words []uint64, slots []int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	row := a.row(i, len(slots))
+	for j, field := range a.format.columns {
+		field.value.store(row[field.offset:], val{bits: words[slots[j]]})
+	}
+}
+func (a *array) loadValue(i uint64) val {
+	if i >= uint64(a.count) {
+		panic("array index out of bounds")
+	}
+	if a.format.stride == 0 {
 		return a.values[i].clone()
 	}
 	return a.format.load(a.data[int(i)*a.format.stride:])
+}
+
+func (a *array) length() int {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.count
+}
+
+func (p *program) stringsArray(values []string) val {
+	a := p.allocateArray("string", uint64(len(values)), nil)
+	for i, s := range values {
+		a.values[i] = stringValue(s)
+	}
+	return val{ref: a}
+}
+func (a *array) strings() []string {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	out := make([]string, len(a.values))
+	for i, x := range a.values {
+		out[i] = x.ref.(string)
+	}
+	return out
+}
+func (a *array) snapshot() *array {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return &array{format: a.format, count: a.count, data: slices.Clone(a.data), values: clone(a.values)}
 }

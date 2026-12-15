@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -76,7 +77,8 @@ func TestNativeContracts(t *testing.T) {
 		rejects(t, func() { compileSource(t, sig) }, "unsupported C ABI")
 	}
 	dylib := filepath.Join(t.TempDir(), "plugin.dylib")
-	if b, err := exec.Command("clang", "-Wall", "-Wextra", "-Werror", "-dynamiclib", "host/plugin.c", "-o", dylib).CombinedOutput(); err != nil {
+	arch := map[string]string{"arm64": "arm64", "amd64": "x86_64"}[runtime.GOARCH]
+	if b, err := exec.Command("clang", "-arch", arch, "-Wall", "-Wextra", "-Werror", "-dynamiclib", "host/plugin.c", "-o", dylib).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
 	p := compileSource(t, fmt.Sprintf(`
@@ -99,4 +101,40 @@ func TestNativeContracts(t *testing.T) {
 		p.execute("testValid")
 	}
 	p.close()
+}
+
+func TestLayoutDAG(t *testing.T) {
+	isolate(t)
+	src := "struct D0{x:i64;}\n"
+	for i := 1; i <= 63; i++ {
+		src += fmt.Sprintf("struct D%d{a:D%d;b:D%d;}\n", i, i-1, i-1)
+	}
+	p := compileSource(t, src+"function main():i64{return sizeOf<D45>();}")
+	if got := p.execute("main"); got.bits != 1<<48 {
+		t.Fatal(got)
+	}
+	if !p.defaultable("D45") {
+		t.Fatal("missing default")
+	}
+	l := p.layout("D45")
+	if &l.columns[0].value.columns[0] != &l.columns[1].value.columns[0] {
+		t.Fatal("repeated layout expanded")
+	}
+	rejects(t, func() { compileSource(t, src+"function f(){sizeOf<D63>();}") }, "size overflow")
+	rejects(t, func() { compileSource(t, src+"native huge(v:D45):void;") }, "unsupported C ABI record")
+	rejects(t, func() { compileSource(t, src+"native combined(a:D12,b:D12):void;") }, "ABI limit")
+}
+
+func TestNativeDescriptorDepth(t *testing.T) {
+	isolate(t)
+	src := "struct D000{x:i8;}\n"
+	for i := 1; i < maxABIDepth; i++ {
+		src += fmt.Sprintf("struct D%03d{x:D%03d;}\n", i, i-1)
+	}
+	m := compileSource(t, src)
+	name := fmt.Sprintf("D%03d", maxABIDepth-1)
+	if !m.requiresHandle(name) || m.layout(name).stride != 1 || m.layout(name).depth != maxABIDepth+1 {
+		t.Fatal("unexpected ABI depth classification")
+	}
+	rejects(t, func() { must(m.abi(name)) }, "unsupported C ABI record")
 }

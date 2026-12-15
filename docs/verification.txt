@@ -1,47 +1,1599 @@
-ok  	tygo	0.545s
++ go version
+go version go1.25.6 darwin/arm64
++ clang --version
+Apple clang version 17.0.0 (clang-1700.0.13.5)
+Target: arm64-apple-darwin24.5.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
++ go vet ./...
++ go test -count=1 -timeout 180s ./...
+ok  	tygo	3.114s
+?   	tygo/internal/jsondata	[no test files]
+ok  	tygo/internal/machine	0.490s
+ok  	tygo/internal/project	3.159s
+ok  	tygo/internal/syntax	0.836s
+?   	tygo/third_party/semver	[no test files]
++ go test -count=1 -timeout 180s -tags minimal ./...
+ok  	tygo	3.085s
+?   	tygo/internal/jsondata	[no test files]
+ok  	tygo/internal/machine	0.869s
+ok  	tygo/internal/project	2.943s
+ok  	tygo/internal/syntax	0.639s
+?   	tygo/third_party/semver	[no test files]
++ go test -count=1 -timeout 180s -race ./...
 # tygo.test
-ld: warning: '/private/var/folders/c4/skvr25bs6ll7g9329hwwjx0r0000gn/T/go-link-2937091566/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
-ok  	tygo	1.694s
-42
-42
-4950
-4950
-4950
-4950
-4950
-4950
-4950
-4950
-4950
-4950
-PASS testChannels 3.381166ms
-PASS testConversions 350.75µs
-PASS testFunctions 433.375µs
-PASS testImports 167.209µs
-PASS testLayout 273.208µs
-PASS testLibrary 128.875µs
-PASS testNumbers 128.583µs
-PASS testObjects 350.583µs
-PASS testOptions 300.791µs
-PASS testUnion 90.625µs
-benchSerial 359.204ms 4999999900000000
-benchWithCoroutines 87.666208ms 4999999900000000
-goos: darwin
-goarch: arm64
-pkg: tygo
-cpu: Apple M4
-BenchmarkTier/0-10  	      10	  24691308 ns/op
-BenchmarkTier/1-10  	      10	  17598708 ns/op
+ld: warning: '<temporary>/go-link-1613746478/000014.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+ok  	tygo	14.877s
+?   	tygo/internal/jsondata	[no test files]
+ok  	tygo/internal/machine	1.306s
+ok  	tygo/internal/project	4.573s
+ok  	tygo/internal/syntax	1.503s
+?   	tygo/third_party/semver	[no test files]
++ go test -count=1 -timeout 180s -v -run '^Test(ParkedCoroutineScale|ConcurrentHeap|ArenaPublication|NativeArrayRoots|HeapRoots)$' .
+=== RUN   TestArenaPublication
+    arena_test.go:78: warm=false images=512 codeBytes=26624 regions=4 mappedBytes=65536 perImagePagesBytes=8388608
+    arena_test.go:78: warm=true images=256 codeBytes=10240 regions=2 mappedBytes=32768 perImagePagesBytes=4194304
+--- PASS: TestArenaPublication (0.02s)
+=== RUN   TestNativeArrayRoots
+    array_codegen_test.go:116: tier=1 collections=62
+    array_codegen_test.go:116: tier=auto collections=61
+--- PASS: TestNativeArrayRoots (0.03s)
+=== RUN   TestHeapRoots
+=== RUN   TestHeapRoots/0
+=== RUN   TestHeapRoots/0/local
+=== RUN   TestHeapRoots/0/lastUse
+=== RUN   TestHeapRoots/0/arrayRoot
+=== RUN   TestHeapRoots/0/capture
+=== RUN   TestHeapRoots/0/shadowed
+=== RUN   TestHeapRoots/0/transitive
+=== RUN   TestHeapRoots/0/channelRoot
+=== RUN   TestHeapRoots/0/suspended
+=== RUN   TestHeapRoots/1
+=== RUN   TestHeapRoots/1/local
+=== RUN   TestHeapRoots/1/lastUse
+=== RUN   TestHeapRoots/1/arrayRoot
+=== RUN   TestHeapRoots/1/capture
+=== RUN   TestHeapRoots/1/shadowed
+=== RUN   TestHeapRoots/1/transitive
+=== RUN   TestHeapRoots/1/channelRoot
+=== RUN   TestHeapRoots/1/suspended
+--- PASS: TestHeapRoots (0.02s)
+    --- PASS: TestHeapRoots/0 (0.01s)
+        --- PASS: TestHeapRoots/0/local (0.00s)
+        --- PASS: TestHeapRoots/0/lastUse (0.00s)
+        --- PASS: TestHeapRoots/0/arrayRoot (0.00s)
+        --- PASS: TestHeapRoots/0/capture (0.00s)
+        --- PASS: TestHeapRoots/0/shadowed (0.00s)
+        --- PASS: TestHeapRoots/0/transitive (0.00s)
+        --- PASS: TestHeapRoots/0/channelRoot (0.00s)
+        --- PASS: TestHeapRoots/0/suspended (0.00s)
+    --- PASS: TestHeapRoots/1 (0.01s)
+        --- PASS: TestHeapRoots/1/local (0.00s)
+        --- PASS: TestHeapRoots/1/lastUse (0.00s)
+        --- PASS: TestHeapRoots/1/arrayRoot (0.00s)
+        --- PASS: TestHeapRoots/1/capture (0.00s)
+        --- PASS: TestHeapRoots/1/shadowed (0.00s)
+        --- PASS: TestHeapRoots/1/transitive (0.00s)
+        --- PASS: TestHeapRoots/1/channelRoot (0.00s)
+        --- PASS: TestHeapRoots/1/suspended (0.00s)
+=== RUN   TestConcurrentHeap
+    gc_test.go:185: batch=1 cumulativeAutomaticCycles=2 cumulativeAllocatedBytes=9274416 liveBytesAfterForcedGC=509944
+    gc_test.go:185: batch=2 cumulativeAutomaticCycles=4 cumulativeAllocatedBytes=18431552 liveBytesAfterForcedGC=509912
+    gc_test.go:185: batch=3 cumulativeAutomaticCycles=6 cumulativeAllocatedBytes=27587936 liveBytesAfterForcedGC=510200
+    gc_test.go:185: batch=4 cumulativeAutomaticCycles=8 cumulativeAllocatedBytes=36744320 liveBytesAfterForcedGC=509912
+    gc_test.go:185: batch=5 cumulativeAutomaticCycles=10 cumulativeAllocatedBytes=45900704 liveBytesAfterForcedGC=509912
+--- PASS: TestConcurrentHeap (0.47s)
+=== RUN   TestParkedCoroutineScale
+=== RUN   TestParkedCoroutineScale/0
+    scheduler_scale_test.go:68: workers=4 active=8193 parked=8192 runtimeTasksBefore=3 runtimeTasksParked=8195 runtimeThreadRecordsBefore=10 runtimeThreadRecordsParked=10 sum=33550336
+=== RUN   TestParkedCoroutineScale/1
+    scheduler_scale_test.go:68: workers=4 active=8193 parked=8192 runtimeTasksBefore=3 runtimeTasksParked=8195 runtimeThreadRecordsBefore=10 runtimeThreadRecordsParked=10 sum=33550336
+--- PASS: TestParkedCoroutineScale (0.06s)
+    --- PASS: TestParkedCoroutineScale/0 (0.03s)
+    --- PASS: TestParkedCoroutineScale/1 (0.03s)
 PASS
-ok  	tygo	0.715s
-1 workers, median process 717.46 ms, user/wall 1.00
-benchSerial 359.199833ms 4999999900000000
-benchWithCoroutines 348.127834ms 4999999900000000
-2 workers, median process 545.08 ms, user/wall 1.31
-benchSerial 358.794375ms 4999999900000000
-benchWithCoroutines 176.208083ms 4999999900000000
-4 workers, median process 455.03 ms, user/wall 1.57
-benchSerial 358.526917ms 4999999900000000
-benchWithCoroutines 88.764375ms 4999999900000000
-tiny median startup through exit, cold 8.34 ms, warm 7.62 ms
-many median startup through exit, cold 49.83 ms, warm 35.27 ms
+ok  	tygo	0.851s
++ ./host/build
+42
+42
+PASS embedding, error recovery, reentrancy, lifetime and 4000 concurrent calls
+PASS managed values, closure roots, handle lifetime, rendezvous and 4000 shared updates
++ ./tygo --version
+tygo 0.2.0
++ tygo lock --offline
++ tygo check --locked --offline
++ tygo fmt --check examples/bench.tg examples/collections.tg examples/composition.tg examples/coroutines.tg examples/imports.tg examples/lib/geometry.tg examples/library.tg examples/main.tg examples/serialization.tg examples/simulation/main.tg examples/tests.tg examples/vectors.tg host/plugin.tg audit/kernels.tg
++ tygo run main.tg
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
+4950
++ tygo test --count 1
+PASS testChannels n=1 median=3.235875ms
+PASS testCheckedConversions n=1 median=36.917µs
+PASS testComposition n=1 median=83.417µs
+PASS testConversions n=1 median=20.875µs
+PASS testDictionary n=1 median=44.584µs
+PASS testFunctions n=1 median=22.208µs
+PASS testImports n=1 median=5.208µs
+PASS testLayout n=1 median=18.5µs
+PASS testLibrary n=1 median=80.542µs
+PASS testList n=1 median=32.208µs
+PASS testLoopControl n=1 median=13.875µs
+PASS testNestedMatch n=1 median=39.041µs
+PASS testNumbers n=1 median=16.25µs
+PASS testObjects n=1 median=23.667µs
+PASS testOptions n=1 median=36.75µs
+PASS testSelection n=1 median=62.208µs
+PASS testStringsAndMath n=1 median=44.25µs
+PASS testTypedJSON n=1 median=97.291µs
+PASS testTypedUnion n=1 median=29.625µs
+PASS testUnion n=1 median=9.833µs
+PASS testVectors n=1 median=51.208µs
++ tygo run simulation/main.tg
+23330419247
++ tygo test --count 1
+PASS testChannels n=1 median=3.448084ms
+PASS testCheckedConversions n=1 median=76.792µs
+PASS testComposition n=1 median=225.75µs
+PASS testConversions n=1 median=76.75µs
+PASS testDictionary n=1 median=122.666µs
+PASS testFunctions n=1 median=64.375µs
+PASS testImports n=1 median=10.375µs
+PASS testLayout n=1 median=62.958µs
+PASS testLibrary n=1 median=101.667µs
+PASS testList n=1 median=98.5µs
+PASS testLoopControl n=1 median=58.375µs
+PASS testNestedMatch n=1 median=108.125µs
+PASS testNumbers n=1 median=58.25µs
+PASS testObjects n=1 median=75µs
+PASS testOptions n=1 median=130.791µs
+PASS testSelection n=1 median=139.833µs
+PASS testStringsAndMath n=1 median=116.666µs
+PASS testTypedJSON n=1 median=193.583µs
+PASS testTypedUnion n=1 median=118.583µs
+PASS testUnion n=1 median=29.417µs
+PASS testVectors n=1 median=131.041µs
++ tygo run simulation/main.tg
+23330419247
++ tygo test --count 10
+PASS testChannels n=10 median=2.197146ms
+PASS testCheckedConversions n=10 median=3.979µs
+PASS testComposition n=10 median=23.166µs
+PASS testConversions n=10 median=3.438µs
+PASS testDictionary n=10 median=12.979µs
+PASS testFunctions n=10 median=5.312µs
+PASS testImports n=10 median=917ns
+PASS testLayout n=10 median=3.896µs
+PASS testLibrary n=10 median=22.812µs
+PASS testList n=10 median=7.417µs
+PASS testLoopControl n=10 median=3.396µs
+PASS testNestedMatch n=10 median=14.75µs
+PASS testNumbers n=10 median=3.937µs
+PASS testObjects n=10 median=9.854µs
+PASS testOptions n=10 median=8.958µs
+PASS testSelection n=10 median=11.478µs
+PASS testStringsAndMath n=10 median=10.792µs
+PASS testTypedJSON n=10 median=26.438µs
+PASS testTypedUnion n=10 median=9.833µs
+PASS testUnion n=10 median=2.063µs
+PASS testVectors n=10 median=15.375µs
++ tygo run simulation/main.tg
+23330419247
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B audit/probes.py ./tygo
+ok    empty hot frame                  expected '9'          got '9'
+ok    generic retokenization           expected '2\ntrue'    got '2\ntrue'
+ok    signed zero                      expected '-Inf'       got '-Inf'
+ok    exact number minimum             expected '-1'         got '-1'
+ok    numeric equality                 expected 'false'      got 'false'
+ok    adaptive remainder               expected 'NaN'        got 'NaN'
+ok    hexadecimal                      expected '57005'      got '57005'
+ok    f32 literal overflow             expected 'reject'     got 'tygo: probe.tg:1:27: literal outside f32'
+ok    separated operators              expected 'reject'     got 'tygo: probe.tg:1:26: expected ,, got "="'
+ok    illegal type application         expected 'reject'     got 'tygo: probe.tg:1:17: unexpected type argument for print'
+ok    invalid construction             expected 'reject'     got 'tygo: probe.tg:1:17: new requires a record type'
+ok    uninstantiated body              expected 'reject'     got 'tygo: probe.tg:1:36: unknown binding undefined'
+ok    recursive struct                 expected 'reject'     got 'tygo: probe.tg:1:1: recursive value type Cycle'
+ok    generic alias                    expected 'reject'     got 'tygo: probe.tg:1:54: expected i64, got bool'
+ok    negated property                 expected '-5'         got '-5'
+ok    empty return expression          expected 'reject'     got 'tygo: probe.tg:1:17: void function cannot return a value'
+ok    struct private forgery           expected 'reject'     got 'tygo: probe.tg:1:60: expected W, got A'
+ok    optional absent lazy             expected '7'          got '7'
+ok    array element literal            expected 'accept'     got ''
+ok    undefined binding                expected 'reject'     got 'tygo: probe.tg:1:42: unknown binding undefined'
+ok    child failure blocked root       expected 'fault'      got 'tygo: probe.tg:1:17: assertion failed in fail'
+ok    root failure blocked child       expected 'fault'      got 'tygo: probe.tg:1:91: assertion failed in main'
+ok    deadlock                         expected 'fault'      got 'tygo: deadlock: all 1 coroutines are blocked'
+ok    invalid unlock                   expected 'fault'      got 'tygo: probe.tg:1:31: unlock of unlocked mutex'
+ok    structural interface dispatch    expected '2'          got '2'
+0 failures in 25 probes
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B audit/regressions.py ./tygo
+ok    conditional assignment     0     '1\n2'
+ok    conditional assignment     1     '1\n2'
+ok    conditional assignment     auto  '1\n2'
+ok    read then replace          0     '2\n2'
+ok    read then replace          1     '2\n2'
+ok    read then replace          auto  '2\n2'
+ok    rebind in a loop           0     '1\n11\n12\n12'
+ok    rebind in a loop           1     '1\n11\n12\n12'
+ok    rebind in a loop           auto  '1\n11\n12\n12'
+ok    parameter assignment       0     '1\n4\n2'
+ok    parameter assignment       1     '1\n4\n2'
+ok    parameter assignment       auto  '1\n4\n2'
+ok    class aliases              0     '12000'
+ok    class aliases              1     '12000'
+ok    class aliases              auto  '12000'
+ok    struct copies              0     '0\n4000'
+ok    struct copies              1     '0\n4000'
+ok    struct copies              auto  '0\n4000'
+ok    closure name scopes        0     '5\n6'
+ok    closure name scopes        1     '5\n6'
+ok    closure name scopes        auto  '5\n6'
+ok    exact f32 conversion       0     'true'
+ok    exact f32 conversion       1     'true'
+ok    exact f32 conversion       auto  'true'
+ok    dependent constraint       0     '42'
+ok    dependent constraint       1     '42'
+ok    dependent constraint       auto  '42'
+ok    numeric set                0     '42\n42'
+ok    numeric set                1     '42\n42'
+ok    numeric set                auto  '42\n42'
+ok    uninstantiated numeric     check 'tygo: case.tg:1:48: integer required'
+ok    constructor continue       check 'tygo: case.tg:2:64: uninitialized field v'
+ok    trailing compound token    check 'tygo: case.tg:1:28: unexpected end of source'
+ok    invalid closure assignment check 'tygo: case.tg:1:35: assignment to constant x'
+ok    old launch keyword         check 'tygo: case.tg:1:31: unknown binding go'
+0 failures in 15 cases
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B audit/code.py ./tygo examples/main.tg
+Execution 1
+main tier=0 bytes=192 cache=false key=f950fbe13841bddd3b0d99aacf8cf2d2e2b2ef42dc872d647071ee3a67c94425 sha256=27aca7ed8580e51b98d98a7a9207ce31683f16efa1ce49502f07ad428866aa08
+sum tier=0 bytes=184 cache=false key=749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe sha256=6325b222e7cacde464969458a363aba5fc775eac852d0b537b4045d2c30b4afc
+sum tier=1 bytes=116 cache=false key=749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe sha256=609ba2e78cbcb4837ad7677cc1e5229de3f35fb74b217bce981e940fa8a868cf
+Execution 2
+main tier=0 bytes=192 cache=true key=f950fbe13841bddd3b0d99aacf8cf2d2e2b2ef42dc872d647071ee3a67c94425 sha256=27aca7ed8580e51b98d98a7a9207ce31683f16efa1ce49502f07ad428866aa08
+sum tier=1 bytes=116 cache=true key=749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe sha256=609ba2e78cbcb4837ad7677cc1e5229de3f35fb74b217bce981e940fa8a868cf
+arm64 sum tier=0 749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe.0 score=8 sha256=6325b222e7cacde464969458a363aba5fc775eac852d0b537b4045d2c30b4afc  184 bytes  entry offsets {0: 0, 4: 176}
+(__TEXT,__text) section
+_start:
+0000000000000000	mov	x8, x1
+0000000000000004	mov	x16, #0x0
+0000000000000008	str	x16, [x0, #0x8]
+000000000000000c	ldr	x1, [x0, #0x8]
+0000000000000010	mov	x16, x1
+0000000000000014	str	x16, [x0, #0x10]
+0000000000000018	mov	x16, #0x0
+000000000000001c	str	x16, [x0, #0x18]
+0000000000000020	ldr	x1, [x0, #0x18]
+0000000000000024	mov	x16, x1
+0000000000000028	str	x16, [x0, #0x20]
+000000000000002c	ldr	x1, [x0, #0x10]
+0000000000000030	ldr	x2, [x0]
+0000000000000034	cmp	x1, x2
+0000000000000038	cset	x16, lt
+000000000000003c	str	x16, [x0, #0x28]
+0000000000000040	ldr	x1, [x0, #0x28]
+0000000000000044	cbnz	x1, 0x4c
+0000000000000048	b	0xa4
+000000000000004c	ldr	x1, [x0, #0x20]
+0000000000000050	ldr	x2, [x0, #0x10]
+0000000000000054	add	x16, x1, x2
+0000000000000058	str	x16, [x0, #0x30]
+000000000000005c	ldr	x1, [x0, #0x30]
+0000000000000060	mov	x16, x1
+0000000000000064	str	x16, [x0, #0x20]
+0000000000000068	mov	x16, #0x1
+000000000000006c	str	x16, [x0, #0x38]
+0000000000000070	ldr	x1, [x0, #0x10]
+0000000000000074	ldr	x2, [x0, #0x38]
+0000000000000078	add	x16, x1, x2
+000000000000007c	str	x16, [x0, #0x40]
+0000000000000080	ldr	x1, [x0, #0x40]
+0000000000000084	mov	x16, x1
+0000000000000088	str	x16, [x0, #0x10]
+000000000000008c	subs	x8, x8, #0x1
+0000000000000090	b.ne	0xa0
+0000000000000094	mov	x0, #0xb
+0000000000000098	orr	x0, x0, x8, lsl #32
+000000000000009c	ret
+00000000000000a0	b	0x2c
+00000000000000a4	mov	x0, #0xc
+00000000000000a8	orr	x0, x0, x8, lsl #32
+00000000000000ac	ret
+00000000000000b0	mov	x8, x1
+00000000000000b4	b	0x2c
+arm64 sum tier=1 749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe.1 score=8 sha256=609ba2e78cbcb4837ad7677cc1e5229de3f35fb74b217bce981e940fa8a868cf  116 bytes  entry offsets {0: 0, 4: 92}
+(__TEXT,__text) section
+_start:
+0000000000000000	mov	x8, x1
+0000000000000004	ldr	x10, [x0]
+0000000000000008	mov	x7, #0x1
+000000000000000c	mov	x3, #0x0
+0000000000000010	mov	x4, #0x0
+0000000000000014	cmp	x3, x10
+0000000000000018	b.lt	0x20
+000000000000001c	b	0x4c
+0000000000000020	add	x4, x4, x3
+0000000000000024	add	x3, x3, x7
+0000000000000028	subs	x8, x8, #0x1
+000000000000002c	b.ne	0x48
+0000000000000030	str	x10, [x0]
+0000000000000034	str	x3, [x0, #0x10]
+0000000000000038	str	x4, [x0, #0x20]
+000000000000003c	mov	x0, #0xb
+0000000000000040	orr	x0, x0, x8, lsl #32
+0000000000000044	ret
+0000000000000048	b	0x14
+000000000000004c	str	x4, [x0, #0x20]
+0000000000000050	mov	x0, #0xc
+0000000000000054	orr	x0, x0, x8, lsl #32
+0000000000000058	ret
+000000000000005c	mov	x8, x1
+0000000000000060	ldr	x10, [x0]
+0000000000000064	ldr	x3, [x0, #0x10]
+0000000000000068	ldr	x4, [x0, #0x20]
+000000000000006c	mov	x7, #0x1
+0000000000000070	b	0x14
+arm64 main tier=0 f950fbe13841bddd3b0d99aacf8cf2d2e2b2ef42dc872d647071ee3a67c94425.0 score=2 sha256=27aca7ed8580e51b98d98a7a9207ce31683f16efa1ce49502f07ad428866aa08  192 bytes  entry offsets {0: 0, 2: 168, 7: 176, 8: 184}
+(__TEXT,__text) section
+_start:
+0000000000000000	mov	x8, x1
+0000000000000004	mov	x16, #0x0
+0000000000000008	str	x16, [x0]
+000000000000000c	ldr	x1, [x0]
+0000000000000010	mov	x16, x1
+0000000000000014	str	x16, [x0, #0x8]
+0000000000000018	mov	x16, #0xa
+000000000000001c	str	x16, [x0, #0x10]
+0000000000000020	ldr	x1, [x0, #0x8]
+0000000000000024	ldr	x2, [x0, #0x10]
+0000000000000028	cmp	x1, x2
+000000000000002c	cset	x16, lt
+0000000000000030	str	x16, [x0, #0x18]
+0000000000000034	ldr	x1, [x0, #0x18]
+0000000000000038	cbnz	x1, 0x40
+000000000000003c	b	0x9c
+0000000000000040	mov	x16, #0x64
+0000000000000044	str	x16, [x0, #0x20]
+0000000000000048	mov	x0, #0x6
+000000000000004c	orr	x0, x0, x8, lsl #32
+0000000000000050	ret
+0000000000000054	mov	x0, #0x7
+0000000000000058	orr	x0, x0, x8, lsl #32
+000000000000005c	ret
+0000000000000060	mov	x16, #0x1
+0000000000000064	str	x16, [x0, #0x38]
+0000000000000068	ldr	x1, [x0, #0x8]
+000000000000006c	ldr	x2, [x0, #0x38]
+0000000000000070	add	x16, x1, x2
+0000000000000074	str	x16, [x0, #0x40]
+0000000000000078	ldr	x1, [x0, #0x40]
+000000000000007c	mov	x16, x1
+0000000000000080	str	x16, [x0, #0x8]
+0000000000000084	subs	x8, x8, #0x1
+0000000000000088	b.ne	0x98
+000000000000008c	mov	x0, #0xb
+0000000000000090	orr	x0, x0, x8, lsl #32
+0000000000000094	ret
+0000000000000098	b	0x18
+000000000000009c	mov	x0, #0xc
+00000000000000a0	orr	x0, x0, x8, lsl #32
+00000000000000a4	ret
+00000000000000a8	mov	x8, x1
+00000000000000ac	b	0x18
+00000000000000b0	mov	x8, x1
+00000000000000b4	b	0x54
+00000000000000b8	mov	x8, x1
+00000000000000bc	b	0x60
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B audit/code.py ./tygo --kernels
+Execution 1
+main tier=1 bytes=376 cache=false key=86c6d8a88456cf0d168da78a3f7cd849ec389afd1d000c650e89c15ac31fa962 sha256=f2f1d228d5b7a4cb305258242d63e36e9e77b792210379283ebe193946aede30
+Counter.constructor tier=1 bytes=32 cache=false key=c81de77548d74bde346039101784556f15a59449532ecf4b9fdb8cc5a98fd51d sha256=815f1fe3187ed88109ec5e2ddc5c2ec7f750a4dae31bfa6fc66a8f78cfb5e500
+classLoop tier=1 bytes=128 cache=false key=475b912360853371ecaddd874ac72a361c5c9de39fe19f6c8c26d2a95e39134b sha256=f96966645f28bfdbf1f0ffc579154f512ab44dd3246f5910201e2dd69b4757d7
+arrayLoop tier=1 bytes=252 cache=false key=88c8ecfeca4ba6ca658895c177379d7fd4c9dd881b2e4e01c84f751e842aa998 sha256=e6a6099da4ed87d4183355749cf1fc837b823b57e7fd39c813dad138b0e06bb5
+adaptiveLoop tier=1 bytes=268 cache=false key=88652202a11a80e333ab3241c980f6bb78c7f45b78822f5f5255a5e1384f0e89 sha256=f60b35e1939be5251a3993fff3e0888901166e08295c145b55114686d2d4fe74
+Execution 2
+main tier=1 bytes=376 cache=true key=86c6d8a88456cf0d168da78a3f7cd849ec389afd1d000c650e89c15ac31fa962 sha256=f2f1d228d5b7a4cb305258242d63e36e9e77b792210379283ebe193946aede30
+Counter.constructor tier=1 bytes=32 cache=true key=c81de77548d74bde346039101784556f15a59449532ecf4b9fdb8cc5a98fd51d sha256=815f1fe3187ed88109ec5e2ddc5c2ec7f750a4dae31bfa6fc66a8f78cfb5e500
+classLoop tier=1 bytes=128 cache=true key=475b912360853371ecaddd874ac72a361c5c9de39fe19f6c8c26d2a95e39134b sha256=f96966645f28bfdbf1f0ffc579154f512ab44dd3246f5910201e2dd69b4757d7
+arrayLoop tier=1 bytes=252 cache=true key=88c8ecfeca4ba6ca658895c177379d7fd4c9dd881b2e4e01c84f751e842aa998 sha256=e6a6099da4ed87d4183355749cf1fc837b823b57e7fd39c813dad138b0e06bb5
+adaptiveLoop tier=1 bytes=268 cache=true key=88652202a11a80e333ab3241c980f6bb78c7f45b78822f5f5255a5e1384f0e89 sha256=f60b35e1939be5251a3993fff3e0888901166e08295c145b55114686d2d4fe74
+arm64 classLoop tier=1 475b912360853371ecaddd874ac72a361c5c9de39fe19f6c8c26d2a95e39134b.1 score=0 sha256=f96966645f28bfdbf1f0ffc579154f512ab44dd3246f5910201e2dd69b4757d7  128 bytes  entry offsets {0: 0, 2: 100}
+(__TEXT,__text) section
+_start:
+0000000000000000	mov	x8, x1
+0000000000000004	mov	x14, x2
+0000000000000008	mov	x15, x3
+000000000000000c	mov	x4, #0x3e8
+0000000000000010	mov	x6, #0x1
+0000000000000014	mov	x3, #0x0
+0000000000000018	cmp	x3, x4
+000000000000001c	b.lt	0x24
+0000000000000020	b	0x50
+0000000000000024	ldr	x9, [x14]
+0000000000000028	add	x10, x9, x3
+000000000000002c	str	x10, [x14]
+0000000000000030	add	x3, x3, x6
+0000000000000034	subs	x8, x8, #0x1
+0000000000000038	b.ne	0x4c
+000000000000003c	str	x3, [x0, #0x10]
+0000000000000040	mov	x0, #0x9
+0000000000000044	orr	x0, x0, x8, lsl #32
+0000000000000048	ret
+000000000000004c	b	0x18
+0000000000000050	ldr	x11, [x14]
+0000000000000054	str	x11, [x0, #0x40]
+0000000000000058	mov	x0, #0xb
+000000000000005c	orr	x0, x0, x8, lsl #32
+0000000000000060	ret
+0000000000000064	mov	x8, x1
+0000000000000068	mov	x14, x2
+000000000000006c	mov	x15, x3
+0000000000000070	ldr	x3, [x0, #0x10]
+0000000000000074	mov	x4, #0x3e8
+0000000000000078	mov	x6, #0x1
+000000000000007c	b	0x18
+arm64 main tier=1 86c6d8a88456cf0d168da78a3f7cd849ec389afd1d000c650e89c15ac31fa962.1 score=0 sha256=f2f1d228d5b7a4cb305258242d63e36e9e77b792210379283ebe193946aede30  376 bytes  entry offsets {0: 0, 2: 200, 3: 216, 4: 236, 6: 252, 7: 268, 8: 288, 10: 304, 11: 324, 13: 340, 14: 360}
+(__TEXT,__text) section
+_start:
+0000000000000000	mov	x8, x1
+0000000000000004	mov	x3, #0x0
+0000000000000008	mov	x5, #0x3e8
+000000000000000c	str	x3, [x0]
+0000000000000010	mov	x0, #0x1
+0000000000000014	orr	x0, x0, x8, lsl #32
+0000000000000018	ret
+000000000000001c	mov	x0, #0x2
+0000000000000020	orr	x0, x0, x8, lsl #32
+0000000000000024	ret
+0000000000000028	str	x4, [x0, #0x10]
+000000000000002c	mov	x0, #0x3
+0000000000000030	orr	x0, x0, x8, lsl #32
+0000000000000034	ret
+0000000000000038	str	x5, [x0, #0x20]
+000000000000003c	mov	x0, #0x5
+0000000000000040	orr	x0, x0, x8, lsl #32
+0000000000000044	ret
+0000000000000048	mov	x0, #0x6
+000000000000004c	orr	x0, x0, x8, lsl #32
+0000000000000050	ret
+0000000000000054	str	x6, [x0, #0x30]
+0000000000000058	mov	x0, #0x7
+000000000000005c	orr	x0, x0, x8, lsl #32
+0000000000000060	ret
+0000000000000064	mov	x7, #0x2
+0000000000000068	str	xzr, [x0, #0xb0]
+000000000000006c	str	x7, [x0, #0x40]
+0000000000000070	mov	x0, #0x9
+0000000000000074	orr	x0, x0, x8, lsl #32
+0000000000000078	ret
+000000000000007c	str	x9, [x0, #0x48]
+0000000000000080	mov	x0, #0xa
+0000000000000084	orr	x0, x0, x8, lsl #32
+0000000000000088	ret
+000000000000008c	mov	x10, #0x0
+0000000000000090	movk	x10, #0x3fe0, lsl #48
+0000000000000094	mov	x17, #0x1
+0000000000000098	str	x17, [x0, #0xc8]
+000000000000009c	str	x10, [x0, #0x58]
+00000000000000a0	mov	x0, #0xc
+00000000000000a4	orr	x0, x0, x8, lsl #32
+00000000000000a8	ret
+00000000000000ac	str	x11, [x0, #0x60]
+00000000000000b0	mov	x0, #0xd
+00000000000000b4	orr	x0, x0, x8, lsl #32
+00000000000000b8	ret
+00000000000000bc	mov	x0, #0xe
+00000000000000c0	orr	x0, x0, x8, lsl #32
+00000000000000c4	ret
+00000000000000c8	mov	x8, x1
+00000000000000cc	mov	x3, #0x0
+00000000000000d0	mov	x5, #0x3e8
+00000000000000d4	b	0x1c
+00000000000000d8	mov	x8, x1
+00000000000000dc	mov	x3, #0x0
+00000000000000e0	ldr	x4, [x0, #0x10]
+00000000000000e4	mov	x5, #0x3e8
+00000000000000e8	b	0x28
+00000000000000ec	mov	x8, x1
+00000000000000f0	mov	x3, #0x0
+00000000000000f4	mov	x5, #0x3e8
+00000000000000f8	b	0x38
+00000000000000fc	mov	x8, x1
+0000000000000100	mov	x3, #0x0
+0000000000000104	mov	x5, #0x3e8
+0000000000000108	b	0x48
+000000000000010c	mov	x8, x1
+0000000000000110	mov	x3, #0x0
+0000000000000114	mov	x5, #0x3e8
+0000000000000118	ldr	x6, [x0, #0x30]
+000000000000011c	b	0x54
+0000000000000120	mov	x8, x1
+0000000000000124	mov	x3, #0x0
+0000000000000128	mov	x5, #0x3e8
+000000000000012c	b	0x64
+0000000000000130	mov	x8, x1
+0000000000000134	mov	x3, #0x0
+0000000000000138	mov	x5, #0x3e8
+000000000000013c	ldr	x9, [x0, #0x48]
+0000000000000140	b	0x7c
+0000000000000144	mov	x8, x1
+0000000000000148	mov	x3, #0x0
+000000000000014c	mov	x5, #0x3e8
+0000000000000150	b	0x8c
+0000000000000154	mov	x8, x1
+0000000000000158	mov	x3, #0x0
+000000000000015c	mov	x5, #0x3e8
+0000000000000160	ldr	x11, [x0, #0x60]
+0000000000000164	b	0xac
+0000000000000168	mov	x8, x1
+000000000000016c	mov	x3, #0x0
+0000000000000170	mov	x5, #0x3e8
+0000000000000174	b	0xbc
+arm64 adaptiveLoop tier=1 88652202a11a80e333ab3241c980f6bb78c7f45b78822f5f5255a5e1384f0e89.1 score=0 sha256=f60b35e1939be5251a3993fff3e0888901166e08295c145b55114686d2d4fe74  268 bytes  entry offsets {0: 0, 2: 220, 7: 244}
+(__TEXT,__text) section
+_start:
+0000000000000000	mov	x8, x1
+0000000000000004	ldr	x4, [x0]
+0000000000000008	mov	x5, #0x3e8
+000000000000000c	mov	x10, #0x1
+0000000000000010	mov	x3, #0x0
+0000000000000014	cmp	x3, x5
+0000000000000018	b.lt	0x20
+000000000000001c	b	0xcc
+0000000000000020	mov	x7, #0x3
+0000000000000024	str	xzr, [x0, #0x70]
+0000000000000028	ldr	x16, [x0, #0x48]
+000000000000002c	ldr	x17, [x0, #0x70]
+0000000000000030	cbnz	x16, 0x4c
+0000000000000034	cbnz	x17, 0x4c
+0000000000000038	adds	x16, x4, x7
+000000000000003c	b.vs	0x84
+0000000000000040	mov	x9, x16
+0000000000000044	str	xzr, [x0, #0x78]
+0000000000000048	b	0x9c
+000000000000004c	cbnz	x16, 0x58
+0000000000000050	scvtf	d0, x4
+0000000000000054	b	0x5c
+0000000000000058	fmov	d0, x4
+000000000000005c	cbnz	x17, 0x68
+0000000000000060	scvtf	d1, x7
+0000000000000064	b	0x6c
+0000000000000068	fmov	d1, x7
+000000000000006c	fadd	d0, d0, d1
+0000000000000070	fmov	x16, d0
+0000000000000074	mov	x9, x16
+0000000000000078	mov	x17, #0x1
+000000000000007c	str	x17, [x0, #0x78]
+0000000000000080	b	0x9c
+0000000000000084	str	x4, [x0]
+0000000000000088	str	x3, [x0, #0x10]
+000000000000008c	str	x7, [x0, #0x28]
+0000000000000090	mov	x0, #0x6
+0000000000000094	orr	x0, x0, x8, lsl #32
+0000000000000098	ret
+000000000000009c	mov	x4, x9
+00000000000000a0	ldr	x17, [x0, #0x78]
+00000000000000a4	str	x17, [x0, #0x48]
+00000000000000a8	add	x3, x3, x10
+00000000000000ac	subs	x8, x8, #0x1
+00000000000000b0	b.ne	0xc8
+00000000000000b4	str	x4, [x0]
+00000000000000b8	str	x3, [x0, #0x10]
+00000000000000bc	mov	x0, #0xb
+00000000000000c0	orr	x0, x0, x8, lsl #32
+00000000000000c4	ret
+00000000000000c8	b	0x14
+00000000000000cc	str	x4, [x0]
+00000000000000d0	mov	x0, #0xc
+00000000000000d4	orr	x0, x0, x8, lsl #32
+00000000000000d8	ret
+00000000000000dc	mov	x8, x1
+00000000000000e0	ldr	x4, [x0]
+00000000000000e4	ldr	x3, [x0, #0x10]
+00000000000000e8	mov	x5, #0x3e8
+00000000000000ec	mov	x10, #0x1
+00000000000000f0	b	0x14
+00000000000000f4	mov	x8, x1
+00000000000000f8	ldr	x3, [x0, #0x10]
+00000000000000fc	mov	x5, #0x3e8
+0000000000000100	ldr	x9, [x0, #0x30]
+0000000000000104	mov	x10, #0x1
+0000000000000108	b	0x9c
+arm64 arrayLoop tier=1 88c8ecfeca4ba6ca658895c177379d7fd4c9dd881b2e4e01c84f751e842aa998.1 score=0 sha256=e6a6099da4ed87d4183355749cf1fc837b823b57e7fd39c813dad138b0e06bb5  252 bytes  entry offsets {0: 0, 2: 156, 8: 188, 14: 220}
+(__TEXT,__text) section
+_start:
+0000000000000000	mov	x8, x1
+0000000000000004	mov	x14, x2
+0000000000000008	mov	x15, x3
+000000000000000c	mov	x6, #0x7
+0000000000000010	mov	x9, #0x1
+0000000000000014	mov	x11, #0x3e7
+0000000000000018	mov	x3, #0x0
+000000000000001c	mov	x4, x15
+0000000000000020	cmp	x3, x4
+0000000000000024	b.lt	0x2c
+0000000000000028	b	0x70
+000000000000002c	mul	x7, x3, x6
+0000000000000030	cmp	x3, x15
+0000000000000034	b.lo	0x4c
+0000000000000038	str	x3, [x0, #0x10]
+000000000000003c	str	x7, [x0, #0x30]
+0000000000000040	mov	x0, #0x7
+0000000000000044	orr	x0, x0, x8, lsl #32
+0000000000000048	ret
+000000000000004c	str	x7, [x14, x3, lsl #3]
+0000000000000050	add	x3, x3, x9
+0000000000000054	subs	x8, x8, #0x1
+0000000000000058	b.ne	0x6c
+000000000000005c	str	x3, [x0, #0x10]
+0000000000000060	mov	x0, #0xb
+0000000000000064	orr	x0, x0, x8, lsl #32
+0000000000000068	ret
+000000000000006c	b	0x1c
+0000000000000070	cmp	x11, x15
+0000000000000074	b.lo	0x88
+0000000000000078	str	x11, [x0, #0x50]
+000000000000007c	mov	x0, #0xd
+0000000000000080	orr	x0, x0, x8, lsl #32
+0000000000000084	ret
+0000000000000088	ldr	x12, [x14, x11, lsl #3]
+000000000000008c	str	x12, [x0, #0x58]
+0000000000000090	mov	x0, #0xe
+0000000000000094	orr	x0, x0, x8, lsl #32
+0000000000000098	ret
+000000000000009c	mov	x8, x1
+00000000000000a0	mov	x14, x2
+00000000000000a4	mov	x15, x3
+00000000000000a8	ldr	x3, [x0, #0x10]
+00000000000000ac	mov	x6, #0x7
+00000000000000b0	mov	x9, #0x1
+00000000000000b4	mov	x11, #0x3e7
+00000000000000b8	b	0x1c
+00000000000000bc	mov	x8, x1
+00000000000000c0	mov	x14, x2
+00000000000000c4	mov	x15, x3
+00000000000000c8	ldr	x3, [x0, #0x10]
+00000000000000cc	mov	x6, #0x7
+00000000000000d0	mov	x9, #0x1
+00000000000000d4	mov	x11, #0x3e7
+00000000000000d8	b	0x50
+00000000000000dc	mov	x8, x1
+00000000000000e0	mov	x14, x2
+00000000000000e4	mov	x15, x3
+00000000000000e8	mov	x6, #0x7
+00000000000000ec	mov	x9, #0x1
+00000000000000f0	mov	x11, #0x3e7
+00000000000000f4	ldr	x12, [x0, #0x58]
+00000000000000f8	b	0x8c
+arm64 Counter.constructor tier=1 c81de77548d74bde346039101784556f15a59449532ecf4b9fdb8cc5a98fd51d.1 score=0 sha256=815f1fe3187ed88109ec5e2ddc5c2ec7f750a4dae31bfa6fc66a8f78cfb5e500  32 bytes  entry offsets {0: 0}
+(__TEXT,__text) section
+_start:
+0000000000000000	mov	x8, x1
+0000000000000004	mov	x14, x2
+0000000000000008	mov	x15, x3
+000000000000000c	ldr	x3, [x0, #0x8]
+0000000000000010	str	x3, [x14]
+0000000000000014	mov	x0, #0x1
+0000000000000018	orr	x0, x0, x8, lsl #32
+000000000000001c	ret
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B experiments/test_archive.py
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.007s
+
+OK
++ go test -count=1 -timeout 180s -tags tygo_no_collections .
+ok  	tygo	3.075s
++ go test -count=1 -timeout 180s -tags tygo_no_fs .
+ok  	tygo	3.146s
++ go test -count=1 -timeout 180s -tags tygo_no_json .
+ok  	tygo	3.356s
++ go test -count=1 -timeout 180s -tags tygo_no_math .
+ok  	tygo	3.429s
++ go test -count=1 -timeout 180s -tags tygo_no_string .
+ok  	tygo	3.147s
++ go test -count=1 -timeout 180s -tags tygo_no_sync .
+ok  	tygo	3.156s
++ go test -count=1 -timeout 180s -tags tygo_no_time .
+ok  	tygo	3.376s
++ go test -count=1 -timeout 180s ./...
+ok  	tygo	3.481s
+?   	tygo/internal/jsondata	[no test files]
+ok  	tygo/internal/machine	0.876s
+ok  	tygo/internal/project	3.180s
+ok  	tygo/internal/syntax	0.234s
+?   	tygo/third_party/semver	[no test files]
+Host check cgocheck2
++ ./host/build
+42
+42
+PASS embedding, error recovery, reentrancy, lifetime and 4000 concurrent calls
+PASS managed values, closure roots, handle lifetime, rendezvous and 4000 shared updates
+Host check race
++ ./host/build
+# tygo
+ld: warning: '<temporary>/go-link-2932008146/000014.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+42
+42
+PASS embedding, error recovery, reentrancy, lifetime and 4000 concurrent calls
+PASS managed values, closure roots, handle lifetime, rendezvous and 4000 shared updates
+Host check sanitize
++ ./host/build
+42
+42
+PASS embedding, error recovery, reentrancy, lifetime and 4000 concurrent calls
+PASS managed values, closure roots, handle lifetime, rendezvous and 4000 shared updates
++ go test -count=1 -timeout 180s ./...
+ok  	tygo	6.166s
+?   	tygo/internal/jsondata	[no test files]
+ok  	tygo/internal/machine	1.326s
+ok  	tygo/internal/project	11.962s
+ok  	tygo/internal/syntax	1.296s
+?   	tygo/third_party/semver	[no test files]
++ ./host/build
+42
+42
+PASS embedding, error recovery, reentrancy, lifetime and 4000 concurrent calls
+PASS managed values, closure roots, handle lifetime, rendezvous and 4000 shared updates
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B audit/code.py <temporary>/amd64/tygo examples/main.tg
+Execution 1
+main tier=0 bytes=290 cache=false key=f950fbe13841bddd3b0d99aacf8cf2d2e2b2ef42dc872d647071ee3a67c94425 sha256=2d8ecb521d5c5afa158f5f914684c8ff864abbedd9b9fed8286f7abfe0a539b2
+sum tier=0 bytes=238 cache=false key=749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe sha256=1a64824a31656f5abfe6725e5a5470eb7a05f699a1bafc6e7840af0fa91a9a91
+sum tier=1 bytes=165 cache=false key=749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe sha256=e3f844479ce27cad0a2f919062953b245408ab3d609d603b56236463c9ab7981
+Execution 2
+main tier=0 bytes=290 cache=true key=f950fbe13841bddd3b0d99aacf8cf2d2e2b2ef42dc872d647071ee3a67c94425 sha256=2d8ecb521d5c5afa158f5f914684c8ff864abbedd9b9fed8286f7abfe0a539b2
+sum tier=1 bytes=165 cache=true key=749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe sha256=e3f844479ce27cad0a2f919062953b245408ab3d609d603b56236463c9ab7981
+x86_64 sum tier=0 749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe.0 score=8 sha256=1a64824a31656f5abfe6725e5a5470eb7a05f699a1bafc6e7840af0fa91a9a91  238 bytes  entry offsets {0: 0, 4: 221}
+(__TEXT,__text) section
+_start:
+0000000000000000	pushq	%rbx
+0000000000000001	pushq	%r12
+0000000000000003	pushq	%r13
+0000000000000005	pushq	%r14
+0000000000000007	pushq	%r15
+0000000000000009	movq	%rsi, %r8
+000000000000000c	movl	$0x0, %eax
+0000000000000011	movq	%rax, 0x8(%rdi)
+0000000000000015	movq	0x8(%rdi), %rsi
+0000000000000019	movq	%rsi, %rax
+000000000000001c	movq	%rax, 0x10(%rdi)
+0000000000000020	movl	$0x0, %eax
+0000000000000025	movq	%rax, 0x18(%rdi)
+0000000000000029	movq	0x18(%rdi), %rsi
+000000000000002d	movq	%rsi, %rax
+0000000000000030	movq	%rax, 0x20(%rdi)
+0000000000000034	movq	0x10(%rdi), %rsi
+0000000000000038	movq	(%rdi), %rdx
+000000000000003b	cmpq	%rdx, %rsi
+000000000000003e	setl	%al
+0000000000000041	movzbl	%al, %eax
+0000000000000044	movq	%rax, 0x28(%rdi)
+0000000000000048	movq	0x28(%rdi), %rsi
+000000000000004c	testq	%rsi, %rsi
+000000000000004f	jne	0x5a
+0000000000000055	jmp	0xc4
+000000000000005a	movq	0x20(%rdi), %rsi
+000000000000005e	movq	0x10(%rdi), %rdx
+0000000000000062	movq	%rsi, %rax
+0000000000000065	addq	%rdx, %rax
+0000000000000068	movq	%rax, 0x30(%rdi)
+000000000000006c	movq	0x30(%rdi), %rsi
+0000000000000070	movq	%rsi, %rax
+0000000000000073	movq	%rax, 0x20(%rdi)
+0000000000000077	movl	$0x1, %eax
+000000000000007c	movq	%rax, 0x38(%rdi)
+0000000000000080	movq	0x10(%rdi), %rsi
+0000000000000084	movq	0x38(%rdi), %rdx
+0000000000000088	movq	%rsi, %rax
+000000000000008b	addq	%rdx, %rax
+000000000000008e	movq	%rax, 0x40(%rdi)
+0000000000000092	movq	0x40(%rdi), %rsi
+0000000000000096	movq	%rsi, %rax
+0000000000000099	movq	%rax, 0x10(%rdi)
+000000000000009d	decq	%r8
+00000000000000a0	jne	0xbf
+00000000000000a6	movl	$0xb, %edi
+00000000000000ab	movq	%r8, %rax
+00000000000000ae	shlq	$0x20, %rax
+00000000000000b2	orq	%rdi, %rax
+00000000000000b5	popq	%r15
+00000000000000b7	popq	%r14
+00000000000000b9	popq	%r13
+00000000000000bb	popq	%r12
+00000000000000bd	popq	%rbx
+00000000000000be	retq
+00000000000000bf	jmp	0x34
+00000000000000c4	movl	$0xc, %edi
+00000000000000c9	movq	%r8, %rax
+00000000000000cc	shlq	$0x20, %rax
+00000000000000d0	orq	%rdi, %rax
+00000000000000d3	popq	%r15
+00000000000000d5	popq	%r14
+00000000000000d7	popq	%r13
+00000000000000d9	popq	%r12
+00000000000000db	popq	%rbx
+00000000000000dc	retq
+00000000000000dd	pushq	%rbx
+00000000000000de	pushq	%r12
+00000000000000e0	pushq	%r13
+00000000000000e2	pushq	%r14
+00000000000000e4	pushq	%r15
+00000000000000e6	movq	%rsi, %r8
+00000000000000e9	jmp	0x34
+x86_64 sum tier=1 749325c804eacdaffa6439597d58f12de0dd450a77bf69484debaa0b898a78fe.1 score=8 sha256=e3f844479ce27cad0a2f919062953b245408ab3d609d603b56236463c9ab7981  165 bytes  entry offsets {0: 0, 4: 131}
+(__TEXT,__text) section
+_start:
+0000000000000000	pushq	%rbx
+0000000000000001	pushq	%r12
+0000000000000003	pushq	%r13
+0000000000000005	pushq	%r14
+0000000000000007	pushq	%r15
+0000000000000009	movq	%rsi, %r8
+000000000000000c	movq	(%rdi), %r15
+000000000000000f	movl	$0x1, %r13d
+0000000000000015	movl	$0x0, %ecx
+000000000000001a	movl	$0x0, %r9d
+0000000000000020	cmpq	%r15, %rcx
+0000000000000023	jl	0x2e
+0000000000000029	jmp	0x66
+000000000000002e	addq	%rcx, %r9
+0000000000000031	addq	%r13, %rcx
+0000000000000034	decq	%r8
+0000000000000037	jne	0x61
+000000000000003d	movq	%r15, (%rdi)
+0000000000000040	movq	%rcx, 0x10(%rdi)
+0000000000000044	movq	%r9, 0x20(%rdi)
+0000000000000048	movl	$0xb, %edi
+000000000000004d	movq	%r8, %rax
+0000000000000050	shlq	$0x20, %rax
+0000000000000054	orq	%rdi, %rax
+0000000000000057	popq	%r15
+0000000000000059	popq	%r14
+000000000000005b	popq	%r13
+000000000000005d	popq	%r12
+000000000000005f	popq	%rbx
+0000000000000060	retq
+0000000000000061	jmp	0x20
+0000000000000066	movq	%r9, 0x20(%rdi)
+000000000000006a	movl	$0xc, %edi
+000000000000006f	movq	%r8, %rax
+0000000000000072	shlq	$0x20, %rax
+0000000000000076	orq	%rdi, %rax
+0000000000000079	popq	%r15
+000000000000007b	popq	%r14
+000000000000007d	popq	%r13
+000000000000007f	popq	%r12
+0000000000000081	popq	%rbx
+0000000000000082	retq
+0000000000000083	pushq	%rbx
+0000000000000084	pushq	%r12
+0000000000000086	pushq	%r13
+0000000000000088	pushq	%r14
+000000000000008a	pushq	%r15
+000000000000008c	movq	%rsi, %r8
+000000000000008f	movq	(%rdi), %r15
+0000000000000092	movq	0x10(%rdi), %rcx
+0000000000000096	movq	0x20(%rdi), %r9
+000000000000009a	movl	$0x1, %r13d
+00000000000000a0	jmp	0x20
+x86_64 main tier=0 f950fbe13841bddd3b0d99aacf8cf2d2e2b2ef42dc872d647071ee3a67c94425.0 score=2 sha256=2d8ecb521d5c5afa158f5f914684c8ff864abbedd9b9fed8286f7abfe0a539b2  290 bytes  entry offsets {0: 0, 2: 239, 7: 256, 8: 273}
+(__TEXT,__text) section
+_start:
+0000000000000000	pushq	%rbx
+0000000000000001	pushq	%r12
+0000000000000003	pushq	%r13
+0000000000000005	pushq	%r14
+0000000000000007	pushq	%r15
+0000000000000009	movq	%rsi, %r8
+000000000000000c	movl	$0x0, %eax
+0000000000000011	movq	%rax, (%rdi)
+0000000000000014	movq	(%rdi), %rsi
+0000000000000017	movq	%rsi, %rax
+000000000000001a	movq	%rax, 0x8(%rdi)
+000000000000001e	movl	$0xa, %eax
+0000000000000023	movq	%rax, 0x10(%rdi)
+0000000000000027	movq	0x8(%rdi), %rsi
+000000000000002b	movq	0x10(%rdi), %rdx
+000000000000002f	cmpq	%rdx, %rsi
+0000000000000032	setl	%al
+0000000000000035	movzbl	%al, %eax
+0000000000000038	movq	%rax, 0x18(%rdi)
+000000000000003c	movq	0x18(%rdi), %rsi
+0000000000000040	testq	%rsi, %rsi
+0000000000000043	jne	0x4e
+0000000000000049	jmp	0xd6
+000000000000004e	movl	$0x64, %eax
+0000000000000053	movq	%rax, 0x20(%rdi)
+0000000000000057	movl	$0x6, %edi
+000000000000005c	movq	%r8, %rax
+000000000000005f	shlq	$0x20, %rax
+0000000000000063	orq	%rdi, %rax
+0000000000000066	popq	%r15
+0000000000000068	popq	%r14
+000000000000006a	popq	%r13
+000000000000006c	popq	%r12
+000000000000006e	popq	%rbx
+000000000000006f	retq
+0000000000000070	movl	$0x7, %edi
+0000000000000075	movq	%r8, %rax
+0000000000000078	shlq	$0x20, %rax
+000000000000007c	orq	%rdi, %rax
+000000000000007f	popq	%r15
+0000000000000081	popq	%r14
+0000000000000083	popq	%r13
+0000000000000085	popq	%r12
+0000000000000087	popq	%rbx
+0000000000000088	retq
+0000000000000089	movl	$0x1, %eax
+000000000000008e	movq	%rax, 0x38(%rdi)
+0000000000000092	movq	0x8(%rdi), %rsi
+0000000000000096	movq	0x38(%rdi), %rdx
+000000000000009a	movq	%rsi, %rax
+000000000000009d	addq	%rdx, %rax
+00000000000000a0	movq	%rax, 0x40(%rdi)
+00000000000000a4	movq	0x40(%rdi), %rsi
+00000000000000a8	movq	%rsi, %rax
+00000000000000ab	movq	%rax, 0x8(%rdi)
+00000000000000af	decq	%r8
+00000000000000b2	jne	0xd1
+00000000000000b8	movl	$0xb, %edi
+00000000000000bd	movq	%r8, %rax
+00000000000000c0	shlq	$0x20, %rax
+00000000000000c4	orq	%rdi, %rax
+00000000000000c7	popq	%r15
+00000000000000c9	popq	%r14
+00000000000000cb	popq	%r13
+00000000000000cd	popq	%r12
+00000000000000cf	popq	%rbx
+00000000000000d0	retq
+00000000000000d1	jmp	0x1e
+00000000000000d6	movl	$0xc, %edi
+00000000000000db	movq	%r8, %rax
+00000000000000de	shlq	$0x20, %rax
+00000000000000e2	orq	%rdi, %rax
+00000000000000e5	popq	%r15
+00000000000000e7	popq	%r14
+00000000000000e9	popq	%r13
+00000000000000eb	popq	%r12
+00000000000000ed	popq	%rbx
+00000000000000ee	retq
+00000000000000ef	pushq	%rbx
+00000000000000f0	pushq	%r12
+00000000000000f2	pushq	%r13
+00000000000000f4	pushq	%r14
+00000000000000f6	pushq	%r15
+00000000000000f8	movq	%rsi, %r8
+00000000000000fb	jmp	0x1e
+0000000000000100	pushq	%rbx
+0000000000000101	pushq	%r12
+0000000000000103	pushq	%r13
+0000000000000105	pushq	%r14
+0000000000000107	pushq	%r15
+0000000000000109	movq	%rsi, %r8
+000000000000010c	jmp	0x70
+0000000000000111	pushq	%rbx
+0000000000000112	pushq	%r12
+0000000000000114	pushq	%r13
+0000000000000116	pushq	%r14
+0000000000000118	pushq	%r15
+000000000000011a	movq	%rsi, %r8
+000000000000011d	jmp	0x89
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B audit/code.py <temporary>/amd64/tygo --kernels
+Execution 1
+main tier=1 bytes=646 cache=false key=86c6d8a88456cf0d168da78a3f7cd849ec389afd1d000c650e89c15ac31fa962 sha256=24905736529c003c4c3bb591688186968fe6cff832ed934e11afed0b8cd3316a
+Counter.constructor tier=1 bytes=50 cache=false key=c81de77548d74bde346039101784556f15a59449532ecf4b9fdb8cc5a98fd51d sha256=c1ce911f99855e85e56875bce2aedff8ebc10f581ff09f8077963c2568d46b6d
+classLoop tier=1 bytes=194 cache=false key=475b912360853371ecaddd874ac72a361c5c9de39fe19f6c8c26d2a95e39134b sha256=f0e79d3926ff46dec915c8a4160112100f802dfd388505e57287c760d0995411
+arrayLoop tier=1 bytes=333 cache=false key=88c8ecfeca4ba6ca658895c177379d7fd4c9dd881b2e4e01c84f751e842aa998 sha256=4f8879e1e0e232a655d460ea8fb8e73e0fa359a507a619dddae28e0c5a5b041c
+adaptiveLoop tier=1 bytes=383 cache=false key=88652202a11a80e333ab3241c980f6bb78c7f45b78822f5f5255a5e1384f0e89 sha256=68a6d1acbe684a7573bdf1a86d20817d0bca842b0b5fc8a80304453ab2b4466c
+Execution 2
+main tier=1 bytes=646 cache=true key=86c6d8a88456cf0d168da78a3f7cd849ec389afd1d000c650e89c15ac31fa962 sha256=24905736529c003c4c3bb591688186968fe6cff832ed934e11afed0b8cd3316a
+Counter.constructor tier=1 bytes=50 cache=true key=c81de77548d74bde346039101784556f15a59449532ecf4b9fdb8cc5a98fd51d sha256=c1ce911f99855e85e56875bce2aedff8ebc10f581ff09f8077963c2568d46b6d
+classLoop tier=1 bytes=194 cache=true key=475b912360853371ecaddd874ac72a361c5c9de39fe19f6c8c26d2a95e39134b sha256=f0e79d3926ff46dec915c8a4160112100f802dfd388505e57287c760d0995411
+arrayLoop tier=1 bytes=333 cache=true key=88c8ecfeca4ba6ca658895c177379d7fd4c9dd881b2e4e01c84f751e842aa998 sha256=4f8879e1e0e232a655d460ea8fb8e73e0fa359a507a619dddae28e0c5a5b041c
+adaptiveLoop tier=1 bytes=383 cache=true key=88652202a11a80e333ab3241c980f6bb78c7f45b78822f5f5255a5e1384f0e89 sha256=68a6d1acbe684a7573bdf1a86d20817d0bca842b0b5fc8a80304453ab2b4466c
+x86_64 classLoop tier=1 475b912360853371ecaddd874ac72a361c5c9de39fe19f6c8c26d2a95e39134b.1 score=0 sha256=f0e79d3926ff46dec915c8a4160112100f802dfd388505e57287c760d0995411  194 bytes  entry offsets {0: 0, 2: 155}
+(__TEXT,__text) section
+_start:
+0000000000000000	pushq	%rbx
+0000000000000001	pushq	%r12
+0000000000000003	pushq	%r13
+0000000000000005	pushq	%r14
+0000000000000007	pushq	%r15
+0000000000000009	movq	%rsi, %r8
+000000000000000c	movq	%rdx, %r14
+000000000000000f	movq	%rcx, %r15
+0000000000000012	movl	$0x3e8, %r9d                    ## imm = 0x3E8
+0000000000000018	movl	$0x1, %r12d
+000000000000001e	movl	$0x0, %ecx
+0000000000000023	cmpq	%r9, %rcx
+0000000000000026	jl	0x31
+000000000000002c	jmp	0x7b
+0000000000000031	movq	(%r14), %rax
+0000000000000034	movq	%rax, 0x48(%rdi)
+0000000000000038	movq	0x48(%rdi), %rsi
+000000000000003c	movq	%rsi, %rax
+000000000000003f	addq	%rcx, %rax
+0000000000000042	movq	%rax, 0x50(%rdi)
+0000000000000046	movq	0x50(%rdi), %rsi
+000000000000004a	movq	%rsi, (%r14)
+000000000000004d	addq	%r12, %rcx
+0000000000000050	decq	%r8
+0000000000000053	jne	0x76
+0000000000000059	movq	%rcx, 0x10(%rdi)
+000000000000005d	movl	$0x9, %edi
+0000000000000062	movq	%r8, %rax
+0000000000000065	shlq	$0x20, %rax
+0000000000000069	orq	%rdi, %rax
+000000000000006c	popq	%r15
+000000000000006e	popq	%r14
+0000000000000070	popq	%r13
+0000000000000072	popq	%r12
+0000000000000074	popq	%rbx
+0000000000000075	retq
+0000000000000076	jmp	0x23
+000000000000007b	movq	(%r14), %rax
+000000000000007e	movq	%rax, 0x40(%rdi)
+0000000000000082	movl	$0xb, %edi
+0000000000000087	movq	%r8, %rax
+000000000000008a	shlq	$0x20, %rax
+000000000000008e	orq	%rdi, %rax
+0000000000000091	popq	%r15
+0000000000000093	popq	%r14
+0000000000000095	popq	%r13
+0000000000000097	popq	%r12
+0000000000000099	popq	%rbx
+000000000000009a	retq
+000000000000009b	pushq	%rbx
+000000000000009c	pushq	%r12
+000000000000009e	pushq	%r13
+00000000000000a0	pushq	%r14
+00000000000000a2	pushq	%r15
+00000000000000a4	movq	%rsi, %r8
+00000000000000a7	movq	%rdx, %r14
+00000000000000aa	movq	%rcx, %r15
+00000000000000ad	movq	0x10(%rdi), %rcx
+00000000000000b1	movl	$0x3e8, %r9d                    ## imm = 0x3E8
+00000000000000b7	movl	$0x1, %r12d
+00000000000000bd	jmp	0x23
+x86_64 main tier=1 86c6d8a88456cf0d168da78a3f7cd849ec389afd1d000c650e89c15ac31fa962.1 score=0 sha256=24905736529c003c4c3bb591688186968fe6cff832ed934e11afed0b8cd3316a  646 bytes  entry offsets {0: 0, 2: 364, 3: 391, 4: 422, 6: 449, 7: 476, 8: 507, 10: 534, 11: 565, 13: 592, 14: 619}
+(__TEXT,__text) section
+_start:
+0000000000000000	pushq	%rbx
+0000000000000001	pushq	%r12
+0000000000000003	pushq	%r13
+0000000000000005	pushq	%r14
+0000000000000007	pushq	%r15
+0000000000000009	movq	%rsi, %r8
+000000000000000c	movl	$0x0, %ecx
+0000000000000011	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+0000000000000016	movq	%rcx, (%rdi)
+0000000000000019	movl	$0x1, %edi
+000000000000001e	movq	%r8, %rax
+0000000000000021	shlq	$0x20, %rax
+0000000000000025	orq	%rdi, %rax
+0000000000000028	popq	%r15
+000000000000002a	popq	%r14
+000000000000002c	popq	%r13
+000000000000002e	popq	%r12
+0000000000000030	popq	%rbx
+0000000000000031	retq
+0000000000000032	movl	$0x2, %edi
+0000000000000037	movq	%r8, %rax
+000000000000003a	shlq	$0x20, %rax
+000000000000003e	orq	%rdi, %rax
+0000000000000041	popq	%r15
+0000000000000043	popq	%r14
+0000000000000045	popq	%r13
+0000000000000047	popq	%r12
+0000000000000049	popq	%rbx
+000000000000004a	retq
+000000000000004b	movq	%r9, 0x10(%rdi)
+000000000000004f	movl	$0x3, %edi
+0000000000000054	movq	%r8, %rax
+0000000000000057	shlq	$0x20, %rax
+000000000000005b	orq	%rdi, %rax
+000000000000005e	popq	%r15
+0000000000000060	popq	%r14
+0000000000000062	popq	%r13
+0000000000000064	popq	%r12
+0000000000000066	popq	%rbx
+0000000000000067	retq
+0000000000000068	movq	%rbx, 0x20(%rdi)
+000000000000006c	movl	$0x5, %edi
+0000000000000071	movq	%r8, %rax
+0000000000000074	shlq	$0x20, %rax
+0000000000000078	orq	%rdi, %rax
+000000000000007b	popq	%r15
+000000000000007d	popq	%r14
+000000000000007f	popq	%r13
+0000000000000081	popq	%r12
+0000000000000083	popq	%rbx
+0000000000000084	retq
+0000000000000085	movl	$0x6, %edi
+000000000000008a	movq	%r8, %rax
+000000000000008d	shlq	$0x20, %rax
+0000000000000091	orq	%rdi, %rax
+0000000000000094	popq	%r15
+0000000000000096	popq	%r14
+0000000000000098	popq	%r13
+000000000000009a	popq	%r12
+000000000000009c	popq	%rbx
+000000000000009d	retq
+000000000000009e	movq	%r12, 0x30(%rdi)
+00000000000000a2	movl	$0x7, %edi
+00000000000000a7	movq	%r8, %rax
+00000000000000aa	shlq	$0x20, %rax
+00000000000000ae	orq	%rdi, %rax
+00000000000000b1	popq	%r15
+00000000000000b3	popq	%r14
+00000000000000b5	popq	%r13
+00000000000000b7	popq	%r12
+00000000000000b9	popq	%rbx
+00000000000000ba	retq
+00000000000000bb	movl	$0x2, %r13d
+00000000000000c1	movq	$0x0, 0xb0(%rdi)
+00000000000000cc	movq	%r13, 0x40(%rdi)
+00000000000000d0	movl	$0x9, %edi
+00000000000000d5	movq	%r8, %rax
+00000000000000d8	shlq	$0x20, %rax
+00000000000000dc	orq	%rdi, %rax
+00000000000000df	popq	%r15
+00000000000000e1	popq	%r14
+00000000000000e3	popq	%r13
+00000000000000e5	popq	%r12
+00000000000000e7	popq	%rbx
+00000000000000e8	retq
+00000000000000e9	movq	%r14, 0x48(%rdi)
+00000000000000ed	movl	$0xa, %edi
+00000000000000f2	movq	%r8, %rax
+00000000000000f5	shlq	$0x20, %rax
+00000000000000f9	orq	%rdi, %rax
+00000000000000fc	popq	%r15
+00000000000000fe	popq	%r14
+0000000000000100	popq	%r13
+0000000000000102	popq	%r12
+0000000000000104	popq	%rbx
+0000000000000105	retq
+0000000000000106	movabsq	$0x3fe0000000000000, %r15       ## imm = 0x3FE0000000000000
+0000000000000110	movl	$0x1, %r11d
+0000000000000116	movq	%r11, 0xc8(%rdi)
+000000000000011d	movq	%r15, 0x58(%rdi)
+0000000000000121	movl	$0xc, %edi
+0000000000000126	movq	%r8, %rax
+0000000000000129	shlq	$0x20, %rax
+000000000000012d	orq	%rdi, %rax
+0000000000000130	popq	%r15
+0000000000000132	popq	%r14
+0000000000000134	popq	%r13
+0000000000000136	popq	%r12
+0000000000000138	popq	%rbx
+0000000000000139	retq
+000000000000013a	movl	$0xd, %edi
+000000000000013f	movq	%r8, %rax
+0000000000000142	shlq	$0x20, %rax
+0000000000000146	orq	%rdi, %rax
+0000000000000149	popq	%r15
+000000000000014b	popq	%r14
+000000000000014d	popq	%r13
+000000000000014f	popq	%r12
+0000000000000151	popq	%rbx
+0000000000000152	retq
+0000000000000153	movl	$0xe, %edi
+0000000000000158	movq	%r8, %rax
+000000000000015b	shlq	$0x20, %rax
+000000000000015f	orq	%rdi, %rax
+0000000000000162	popq	%r15
+0000000000000164	popq	%r14
+0000000000000166	popq	%r13
+0000000000000168	popq	%r12
+000000000000016a	popq	%rbx
+000000000000016b	retq
+000000000000016c	pushq	%rbx
+000000000000016d	pushq	%r12
+000000000000016f	pushq	%r13
+0000000000000171	pushq	%r14
+0000000000000173	pushq	%r15
+0000000000000175	movq	%rsi, %r8
+0000000000000178	movl	$0x0, %ecx
+000000000000017d	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+0000000000000182	jmp	0x32
+0000000000000187	pushq	%rbx
+0000000000000188	pushq	%r12
+000000000000018a	pushq	%r13
+000000000000018c	pushq	%r14
+000000000000018e	pushq	%r15
+0000000000000190	movq	%rsi, %r8
+0000000000000193	movl	$0x0, %ecx
+0000000000000198	movq	0x10(%rdi), %r9
+000000000000019c	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+00000000000001a1	jmp	0x4b
+00000000000001a6	pushq	%rbx
+00000000000001a7	pushq	%r12
+00000000000001a9	pushq	%r13
+00000000000001ab	pushq	%r14
+00000000000001ad	pushq	%r15
+00000000000001af	movq	%rsi, %r8
+00000000000001b2	movl	$0x0, %ecx
+00000000000001b7	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+00000000000001bc	jmp	0x68
+00000000000001c1	pushq	%rbx
+00000000000001c2	pushq	%r12
+00000000000001c4	pushq	%r13
+00000000000001c6	pushq	%r14
+00000000000001c8	pushq	%r15
+00000000000001ca	movq	%rsi, %r8
+00000000000001cd	movl	$0x0, %ecx
+00000000000001d2	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+00000000000001d7	jmp	0x85
+00000000000001dc	pushq	%rbx
+00000000000001dd	pushq	%r12
+00000000000001df	pushq	%r13
+00000000000001e1	pushq	%r14
+00000000000001e3	pushq	%r15
+00000000000001e5	movq	%rsi, %r8
+00000000000001e8	movl	$0x0, %ecx
+00000000000001ed	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+00000000000001f2	movq	0x30(%rdi), %r12
+00000000000001f6	jmp	0x9e
+00000000000001fb	pushq	%rbx
+00000000000001fc	pushq	%r12
+00000000000001fe	pushq	%r13
+0000000000000200	pushq	%r14
+0000000000000202	pushq	%r15
+0000000000000204	movq	%rsi, %r8
+0000000000000207	movl	$0x0, %ecx
+000000000000020c	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+0000000000000211	jmp	0xbb
+0000000000000216	pushq	%rbx
+0000000000000217	pushq	%r12
+0000000000000219	pushq	%r13
+000000000000021b	pushq	%r14
+000000000000021d	pushq	%r15
+000000000000021f	movq	%rsi, %r8
+0000000000000222	movl	$0x0, %ecx
+0000000000000227	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+000000000000022c	movq	0x48(%rdi), %r14
+0000000000000230	jmp	0xe9
+0000000000000235	pushq	%rbx
+0000000000000236	pushq	%r12
+0000000000000238	pushq	%r13
+000000000000023a	pushq	%r14
+000000000000023c	pushq	%r15
+000000000000023e	movq	%rsi, %r8
+0000000000000241	movl	$0x0, %ecx
+0000000000000246	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+000000000000024b	jmp	0x106
+0000000000000250	pushq	%rbx
+0000000000000251	pushq	%r12
+0000000000000253	pushq	%r13
+0000000000000255	pushq	%r14
+0000000000000257	pushq	%r15
+0000000000000259	movq	%rsi, %r8
+000000000000025c	movl	$0x0, %ecx
+0000000000000261	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+0000000000000266	jmp	0x13a
+000000000000026b	pushq	%rbx
+000000000000026c	pushq	%r12
+000000000000026e	pushq	%r13
+0000000000000270	pushq	%r14
+0000000000000272	pushq	%r15
+0000000000000274	movq	%rsi, %r8
+0000000000000277	movl	$0x0, %ecx
+000000000000027c	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+0000000000000281	jmp	0x153
+x86_64 adaptiveLoop tier=1 88652202a11a80e333ab3241c980f6bb78c7f45b78822f5f5255a5e1384f0e89.1 score=0 sha256=68a6d1acbe684a7573bdf1a86d20817d0bca842b0b5fc8a80304453ab2b4466c  383 bytes  entry offsets {0: 0, 2: 312, 7: 347}
+(__TEXT,__text) section
+_start:
+0000000000000000	pushq	%rbx
+0000000000000001	pushq	%r12
+0000000000000003	pushq	%r13
+0000000000000005	pushq	%r14
+0000000000000007	pushq	%r15
+0000000000000009	movq	%rsi, %r8
+000000000000000c	movq	(%rdi), %r9
+000000000000000f	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+0000000000000014	movl	$0x1, %r15d
+000000000000001a	movl	$0x0, %ecx
+000000000000001f	cmpq	%rbx, %rcx
+0000000000000022	jl	0x2d
+0000000000000028	jmp	0x11c
+000000000000002d	movl	$0x3, %r13d
+0000000000000033	movq	$0x0, 0x70(%rdi)
+000000000000003b	movq	0x48(%rdi), %rax
+000000000000003f	movq	0x70(%rdi), %r11
+0000000000000043	testq	%rax, %rax
+0000000000000046	jne	0x71
+000000000000004c	testq	%r11, %r11
+000000000000004f	jne	0x71
+0000000000000055	movq	%r9, %rax
+0000000000000058	addq	%r13, %rax
+000000000000005b	jo	0xbc
+0000000000000061	movq	%rax, %r14
+0000000000000064	movq	$0x0, 0x78(%rdi)
+000000000000006c	jmp	0xe0
+0000000000000071	testq	%rax, %rax
+0000000000000074	jne	0x84
+000000000000007a	cvtsi2sd	%r9, %xmm0
+000000000000007f	jmp	0x89
+0000000000000084	movq	%r9, %xmm0
+0000000000000089	testq	%r11, %r11
+000000000000008c	jne	0x9c
+0000000000000092	cvtsi2sd	%r13, %xmm1
+0000000000000097	jmp	0xa1
+000000000000009c	movq	%r13, %xmm1
+00000000000000a1	addsd	%xmm1, %xmm0
+00000000000000a5	movq	%xmm0, %rax
+00000000000000aa	movq	%rax, %r14
+00000000000000ad	movl	$0x1, %r11d
+00000000000000b3	movq	%r11, 0x78(%rdi)
+00000000000000b7	jmp	0xe0
+00000000000000bc	movq	%r9, (%rdi)
+00000000000000bf	movq	%rcx, 0x10(%rdi)
+00000000000000c3	movq	%r13, 0x28(%rdi)
+00000000000000c7	movl	$0x6, %edi
+00000000000000cc	movq	%r8, %rax
+00000000000000cf	shlq	$0x20, %rax
+00000000000000d3	orq	%rdi, %rax
+00000000000000d6	popq	%r15
+00000000000000d8	popq	%r14
+00000000000000da	popq	%r13
+00000000000000dc	popq	%r12
+00000000000000de	popq	%rbx
+00000000000000df	retq
+00000000000000e0	movq	%r14, %r9
+00000000000000e3	movq	0x78(%rdi), %r11
+00000000000000e7	movq	%r11, 0x48(%rdi)
+00000000000000eb	addq	%r15, %rcx
+00000000000000ee	decq	%r8
+00000000000000f1	jne	0x117
+00000000000000f7	movq	%r9, (%rdi)
+00000000000000fa	movq	%rcx, 0x10(%rdi)
+00000000000000fe	movl	$0xb, %edi
+0000000000000103	movq	%r8, %rax
+0000000000000106	shlq	$0x20, %rax
+000000000000010a	orq	%rdi, %rax
+000000000000010d	popq	%r15
+000000000000010f	popq	%r14
+0000000000000111	popq	%r13
+0000000000000113	popq	%r12
+0000000000000115	popq	%rbx
+0000000000000116	retq
+0000000000000117	jmp	0x1f
+000000000000011c	movq	%r9, (%rdi)
+000000000000011f	movl	$0xc, %edi
+0000000000000124	movq	%r8, %rax
+0000000000000127	shlq	$0x20, %rax
+000000000000012b	orq	%rdi, %rax
+000000000000012e	popq	%r15
+0000000000000130	popq	%r14
+0000000000000132	popq	%r13
+0000000000000134	popq	%r12
+0000000000000136	popq	%rbx
+0000000000000137	retq
+0000000000000138	pushq	%rbx
+0000000000000139	pushq	%r12
+000000000000013b	pushq	%r13
+000000000000013d	pushq	%r14
+000000000000013f	pushq	%r15
+0000000000000141	movq	%rsi, %r8
+0000000000000144	movq	(%rdi), %r9
+0000000000000147	movq	0x10(%rdi), %rcx
+000000000000014b	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+0000000000000150	movl	$0x1, %r15d
+0000000000000156	jmp	0x1f
+000000000000015b	pushq	%rbx
+000000000000015c	pushq	%r12
+000000000000015e	pushq	%r13
+0000000000000160	pushq	%r14
+0000000000000162	pushq	%r15
+0000000000000164	movq	%rsi, %r8
+0000000000000167	movq	0x10(%rdi), %rcx
+000000000000016b	movl	$0x3e8, %ebx                    ## imm = 0x3E8
+0000000000000170	movq	0x30(%rdi), %r14
+0000000000000174	movl	$0x1, %r15d
+000000000000017a	jmp	0xe0
+x86_64 arrayLoop tier=1 88c8ecfeca4ba6ca658895c177379d7fd4c9dd881b2e4e01c84f751e842aa998.1 score=0 sha256=4f8879e1e0e232a655d460ea8fb8e73e0fa359a507a619dddae28e0c5a5b041c  333 bytes  entry offsets {0: 0, 2: 238, 8: 271, 14: 304}
+(__TEXT,__text) section
+_start:
+0000000000000000	pushq	%rbx
+0000000000000001	pushq	%r12
+0000000000000003	pushq	%r13
+0000000000000005	pushq	%r14
+0000000000000007	pushq	%r15
+0000000000000009	movq	%rsi, %r8
+000000000000000c	movq	%rdx, %r14
+000000000000000f	movq	%rcx, %r15
+0000000000000012	movl	$0x7, %r12d
+0000000000000018	movl	$0x0, %ecx
+000000000000001d	movq	%r15, %r9
+0000000000000020	cmpq	%r9, %rcx
+0000000000000023	jl	0x2e
+0000000000000029	jmp	0x9e
+000000000000002e	movq	%rcx, %r13
+0000000000000031	imulq	%r12, %r13
+0000000000000035	cmpq	%r15, %rcx
+0000000000000038	jb	0x5f
+000000000000003e	movq	%rcx, 0x10(%rdi)
+0000000000000042	movq	%r13, 0x30(%rdi)
+0000000000000046	movl	$0x7, %edi
+000000000000004b	movq	%r8, %rax
+000000000000004e	shlq	$0x20, %rax
+0000000000000052	orq	%rdi, %rax
+0000000000000055	popq	%r15
+0000000000000057	popq	%r14
+0000000000000059	popq	%r13
+000000000000005b	popq	%r12
+000000000000005d	popq	%rbx
+000000000000005e	retq
+000000000000005f	movq	%r13, (%r14,%rcx,8)
+0000000000000063	movl	$0x1, %eax
+0000000000000068	movq	%rax, 0x40(%rdi)
+000000000000006c	movq	0x40(%rdi), %rdx
+0000000000000070	addq	%rdx, %rcx
+0000000000000073	decq	%r8
+0000000000000076	jne	0x99
+000000000000007c	movq	%rcx, 0x10(%rdi)
+0000000000000080	movl	$0xb, %edi
+0000000000000085	movq	%r8, %rax
+0000000000000088	shlq	$0x20, %rax
+000000000000008c	orq	%rdi, %rax
+000000000000008f	popq	%r15
+0000000000000091	popq	%r14
+0000000000000093	popq	%r13
+0000000000000095	popq	%r12
+0000000000000097	popq	%rbx
+0000000000000098	retq
+0000000000000099	jmp	0x1d
+000000000000009e	movl	$0x3e7, %eax                    ## imm = 0x3E7
+00000000000000a3	movq	%rax, 0x50(%rdi)
+00000000000000a7	movq	0x50(%rdi), %rsi
+00000000000000ab	cmpq	%r15, %rsi
+00000000000000ae	jb	0xcd
+00000000000000b4	movl	$0xd, %edi
+00000000000000b9	movq	%r8, %rax
+00000000000000bc	shlq	$0x20, %rax
+00000000000000c0	orq	%rdi, %rax
+00000000000000c3	popq	%r15
+00000000000000c5	popq	%r14
+00000000000000c7	popq	%r13
+00000000000000c9	popq	%r12
+00000000000000cb	popq	%rbx
+00000000000000cc	retq
+00000000000000cd	movq	(%r14,%rsi,8), %rax
+00000000000000d1	movq	%rax, 0x58(%rdi)
+00000000000000d5	movl	$0xe, %edi
+00000000000000da	movq	%r8, %rax
+00000000000000dd	shlq	$0x20, %rax
+00000000000000e1	orq	%rdi, %rax
+00000000000000e4	popq	%r15
+00000000000000e6	popq	%r14
+00000000000000e8	popq	%r13
+00000000000000ea	popq	%r12
+00000000000000ec	popq	%rbx
+00000000000000ed	retq
+00000000000000ee	pushq	%rbx
+00000000000000ef	pushq	%r12
+00000000000000f1	pushq	%r13
+00000000000000f3	pushq	%r14
+00000000000000f5	pushq	%r15
+00000000000000f7	movq	%rsi, %r8
+00000000000000fa	movq	%rdx, %r14
+00000000000000fd	movq	%rcx, %r15
+0000000000000100	movq	0x10(%rdi), %rcx
+0000000000000104	movl	$0x7, %r12d
+000000000000010a	jmp	0x1d
+000000000000010f	pushq	%rbx
+0000000000000110	pushq	%r12
+0000000000000112	pushq	%r13
+0000000000000114	pushq	%r14
+0000000000000116	pushq	%r15
+0000000000000118	movq	%rsi, %r8
+000000000000011b	movq	%rdx, %r14
+000000000000011e	movq	%rcx, %r15
+0000000000000121	movq	0x10(%rdi), %rcx
+0000000000000125	movl	$0x7, %r12d
+000000000000012b	jmp	0x63
+0000000000000130	pushq	%rbx
+0000000000000131	pushq	%r12
+0000000000000133	pushq	%r13
+0000000000000135	pushq	%r14
+0000000000000137	pushq	%r15
+0000000000000139	movq	%rsi, %r8
+000000000000013c	movq	%rdx, %r14
+000000000000013f	movq	%rcx, %r15
+0000000000000142	movl	$0x7, %r12d
+0000000000000148	jmp	0xd5
+x86_64 Counter.constructor tier=1 c81de77548d74bde346039101784556f15a59449532ecf4b9fdb8cc5a98fd51d.1 score=0 sha256=c1ce911f99855e85e56875bce2aedff8ebc10f581ff09f8077963c2568d46b6d  50 bytes  entry offsets {0: 0}
+(__TEXT,__text) section
+_start:
+0000000000000000	pushq	%rbx
+0000000000000001	pushq	%r12
+0000000000000003	pushq	%r13
+0000000000000005	pushq	%r14
+0000000000000007	pushq	%r15
+0000000000000009	movq	%rsi, %r8
+000000000000000c	movq	%rdx, %r14
+000000000000000f	movq	%rcx, %r15
+0000000000000012	movq	0x8(%rdi), %rcx
+0000000000000016	movq	%rcx, (%r14)
+0000000000000019	movl	$0x1, %edi
+000000000000001e	movq	%r8, %rax
+0000000000000021	shlq	$0x20, %rax
+0000000000000025	orq	%rdi, %rax
+0000000000000028	popq	%r15
+000000000000002a	popq	%r14
+000000000000002c	popq	%r13
+000000000000002e	popq	%r12
+0000000000000030	popq	%rbx
+0000000000000031	retq
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B audit/probes.py <temporary>/amd64/tygo
+ok    empty hot frame                  expected '9'          got '9'
+ok    generic retokenization           expected '2\ntrue'    got '2\ntrue'
+ok    signed zero                      expected '-Inf'       got '-Inf'
+ok    exact number minimum             expected '-1'         got '-1'
+ok    numeric equality                 expected 'false'      got 'false'
+ok    adaptive remainder               expected 'NaN'        got 'NaN'
+ok    hexadecimal                      expected '57005'      got '57005'
+ok    f32 literal overflow             expected 'reject'     got 'tygo: probe.tg:1:27: literal outside f32'
+ok    separated operators              expected 'reject'     got 'tygo: probe.tg:1:26: expected ,, got "="'
+ok    illegal type application         expected 'reject'     got 'tygo: probe.tg:1:17: unexpected type argument for print'
+ok    invalid construction             expected 'reject'     got 'tygo: probe.tg:1:17: new requires a record type'
+ok    uninstantiated body              expected 'reject'     got 'tygo: probe.tg:1:36: unknown binding undefined'
+ok    recursive struct                 expected 'reject'     got 'tygo: probe.tg:1:1: recursive value type Cycle'
+ok    generic alias                    expected 'reject'     got 'tygo: probe.tg:1:54: expected i64, got bool'
+ok    negated property                 expected '-5'         got '-5'
+ok    empty return expression          expected 'reject'     got 'tygo: probe.tg:1:17: void function cannot return a value'
+ok    struct private forgery           expected 'reject'     got 'tygo: probe.tg:1:60: expected W, got A'
+ok    optional absent lazy             expected '7'          got '7'
+ok    array element literal            expected 'accept'     got ''
+ok    undefined binding                expected 'reject'     got 'tygo: probe.tg:1:42: unknown binding undefined'
+ok    child failure blocked root       expected 'fault'      got 'tygo: probe.tg:1:17: assertion failed in fail'
+ok    root failure blocked child       expected 'fault'      got 'tygo: probe.tg:1:91: assertion failed in main'
+ok    deadlock                         expected 'fault'      got 'tygo: deadlock: all 1 coroutines are blocked'
+ok    invalid unlock                   expected 'fault'      got 'tygo: probe.tg:1:31: unlock of unlocked mutex'
+ok    structural interface dispatch    expected '2'          got '2'
+0 failures in 25 probes
++ /opt/homebrew/opt/python@3.14/bin/python3.14 -B audit/regressions.py <temporary>/amd64/tygo
+ok    conditional assignment     0     '1\n2'
+ok    conditional assignment     1     '1\n2'
+ok    conditional assignment     auto  '1\n2'
+ok    read then replace          0     '2\n2'
+ok    read then replace          1     '2\n2'
+ok    read then replace          auto  '2\n2'
+ok    rebind in a loop           0     '1\n11\n12\n12'
+ok    rebind in a loop           1     '1\n11\n12\n12'
+ok    rebind in a loop           auto  '1\n11\n12\n12'
+ok    parameter assignment       0     '1\n4\n2'
+ok    parameter assignment       1     '1\n4\n2'
+ok    parameter assignment       auto  '1\n4\n2'
+ok    class aliases              0     '12000'
+ok    class aliases              1     '12000'
+ok    class aliases              auto  '12000'
+ok    struct copies              0     '0\n4000'
+ok    struct copies              1     '0\n4000'
+ok    struct copies              auto  '0\n4000'
+ok    closure name scopes        0     '5\n6'
+ok    closure name scopes        1     '5\n6'
+ok    closure name scopes        auto  '5\n6'
+ok    exact f32 conversion       0     'true'
+ok    exact f32 conversion       1     'true'
+ok    exact f32 conversion       auto  'true'
+ok    dependent constraint       0     '42'
+ok    dependent constraint       1     '42'
+ok    dependent constraint       auto  '42'
+ok    numeric set                0     '42\n42'
+ok    numeric set                1     '42\n42'
+ok    numeric set                auto  '42\n42'
+ok    uninstantiated numeric     check 'tygo: case.tg:1:48: integer required'
+ok    constructor continue       check 'tygo: case.tg:2:64: uninitialized field v'
+ok    trailing compound token    check 'tygo: case.tg:1:28: unexpected end of source'
+ok    invalid closure assignment check 'tygo: case.tg:1:35: assignment to constant x'
+ok    old launch keyword         check 'tygo: case.tg:1:31: unknown binding go'
+0 failures in 15 cases
+Tygo validation passed

@@ -1,0 +1,56 @@
+startup verification prepare: hits=0 misses=161
+startup verification off: hits=0 misses=161
+startup verification cold: hits=0 misses=161
+startup verification warm: hits=161 misses=0
+startup source_bytes=59276 bundle_bytes=167200
+helper verification 0: hits=0 misses=2
+helper verification 1: hits=0 misses=1
+helper verification auto: hits=0 misses=4
+adaptive verification 1: hits=0 misses=1
+adaptive verification 0: hits=0 misses=1
+adaptive verification auto: hits=0 misses=2
+array verification auto: hits=0 misses=2
+array verification 0: hits=0 misses=1
+array verification 1: hits=0 misses=1
+aliased verification 1: hits=0 misses=1
+aliased verification 0: hits=0 misses=1
+aliased verification auto: hits=0 misses=2
+published verification 0: hits=0 misses=3
+published verification 1: hits=0 misses=2
+published verification auto: hits=0 misses=5
+interface verification 1: hits=0 misses=1
+interface verification 0: hits=0 misses=1
+interface verification auto: hits=0 misses=2
+polymorphic verification auto: hits=0 misses=8
+polymorphic verification 0: hits=0 misses=5
+polymorphic verification 1: hits=0 misses=5
+object verification 1: hits=0 misses=1
+object verification auto: hits=0 misses=2
+object verification 0: hits=0 misses=1
+adaptive   0     n=20 median= 465.646 ms  MAD=  3.633 ms
+adaptive   1     n=20 median=  11.907 ms  MAD=  1.147 ms
+adaptive   auto  n=20 median=  12.645 ms  MAD=  1.206 ms
+aliased    0     n=20 median=  14.988 ms  MAD=  2.700 ms
+aliased    1     n=20 median=  12.627 ms  MAD=  2.922 ms
+aliased    auto  n=20 median=  12.740 ms  MAD=  2.519 ms
+array      0     n=20 median= 176.222 ms  MAD=  2.326 ms
+array      1     n=20 median=  13.167 ms  MAD=  0.683 ms
+array      auto  n=20 median=  12.837 ms  MAD=  1.045 ms
+helper     0     n=20 median= 328.999 ms  MAD=  3.907 ms
+helper     1     n=20 median=  10.806 ms  MAD=  0.942 ms
+helper     auto  n=20 median=  10.175 ms  MAD=  0.891 ms
+interface  0     n=20 median=  11.205 ms  MAD=  0.241 ms
+interface  1     n=20 median=   8.409 ms  MAD=  0.252 ms
+interface  auto  n=20 median=   8.739 ms  MAD=  0.164 ms
+object     0     n=20 median=  11.010 ms  MAD=  0.138 ms
+object     1     n=20 median=   8.444 ms  MAD=  0.218 ms
+object     auto  n=20 median=   8.779 ms  MAD=  0.160 ms
+polymorphic 0     n=20 median= 873.162 ms  MAD=  3.807 ms
+polymorphic 1     n=20 median= 598.984 ms  MAD=  4.234 ms
+polymorphic auto  n=20 median= 595.290 ms  MAD=  2.006 ms
+published  0     n=20 median= 701.380 ms  MAD=  4.148 ms
+published  1     n=20 median=   9.879 ms  MAD=  1.043 ms
+published  auto  n=20 median=   9.706 ms  MAD=  0.352 ms
+startup    cold  n=20 median=  42.677 ms  MAD=  0.836 ms
+startup    off   n=20 median=  41.704 ms  MAD=  0.641 ms
+startup    warm  n=20 median=  28.586 ms  MAD=  0.396 ms

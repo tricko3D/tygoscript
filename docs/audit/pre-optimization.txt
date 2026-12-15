@@ -1,0 +1,32 @@
+startup verification prepare: hits=0 misses=161
+startup verification off: hits=0 misses=161
+startup verification cold: hits=0 misses=161
+startup verification warm: hits=161 misses=0
+startup source_bytes=59276 bundle_bytes=167200
+helper verification 0: hits=0 misses=2
+helper verification 1: hits=0 misses=1
+helper verification auto: hits=0 misses=4
+adaptive verification auto: hits=0 misses=2
+adaptive verification 0: hits=0 misses=1
+adaptive verification 1: hits=0 misses=1
+array verification 0: hits=0 misses=1
+array verification 1: hits=0 misses=1
+array verification auto: hits=0 misses=2
+object verification auto: hits=0 misses=5
+object verification 0: hits=0 misses=3
+object verification 1: hits=0 misses=3
+adaptive   0     n= 6 median= 266.912 ms  MAD=  1.003 ms
+adaptive   1     n= 6 median=   6.793 ms  MAD=  0.109 ms
+adaptive   auto  n= 6 median=  24.079 ms  MAD=  0.350 ms
+array      0     n= 6 median= 100.633 ms  MAD=  1.059 ms
+array      1     n= 6 median= 100.245 ms  MAD=  1.023 ms
+array      auto  n= 6 median=  98.485 ms  MAD=  0.800 ms
+helper     0     n= 6 median= 185.562 ms  MAD=  3.328 ms
+helper     1     n= 6 median=   6.241 ms  MAD=  0.227 ms
+helper     auto  n= 6 median=  18.152 ms  MAD=  0.737 ms
+object     0     n= 6 median= 412.664 ms  MAD=  1.040 ms
+object     1     n= 6 median= 375.280 ms  MAD=  4.072 ms
+object     auto  n= 6 median= 377.503 ms  MAD=  1.706 ms
+startup    cold  n= 6 median=  24.414 ms  MAD=  0.497 ms
+startup    off   n= 6 median=  23.636 ms  MAD=  0.523 ms
+startup    warm  n= 6 median=  18.869 ms  MAD=  0.536 ms

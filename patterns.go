@@ -61,6 +61,9 @@ type patternCompiler struct {
 
 func (b *patternCompiler) emitPattern(p syntax.Pattern, v int, path string) {
 	t := b.types[v]
+	if p.As.Name != "" {
+		p = b.typedPattern(p, t)
+	}
 	if p.Name == "_" && p.Inner == nil {
 		return
 	}
@@ -119,7 +122,7 @@ func (b *builder) armValue(body syntax.Expr, h string, result *int) int {
 	v := b.expr(body, h)
 	if *result < 0 {
 		t := b.types[v]
-		if h != "" && b.assignable(t, h) {
+		if h != "" && (is(h, "Union") || b.assignable(t, h)) {
 			t = h
 		}
 		*result = b.slot(t)

@@ -1,0 +1,19 @@
+{
+  "session": "01a273c6-3844-72a3-b11c-f69b2173a430",
+  "started": "2026-12-14T19:47:19.039Z",
+  "events": 1072,
+  "through": "2026-12-15T07:45:57.468Z",
+  "sha256": "2ca6cae060af446d6db7c34c1e512ad690dd09f11787afa79c149a091aa54762",
+  "counts": {
+    "assistant": 48,
+    "compacted": 2,
+    "custom_tool_call": 251,
+    "custom_tool_call_output": 251,
+    "session_meta": 1,
+    "task_started": 2,
+    "token_count": 255,
+    "token_usage_record": 254,
+    "turn_context": 3,
+    "user": 5
+  }
+}

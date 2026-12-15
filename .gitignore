@@ -3,3 +3,4 @@
 /host/*.dylib
 /host/example
 /host/advanced
+/host/handles

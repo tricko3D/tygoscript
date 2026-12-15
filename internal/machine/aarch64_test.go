@@ -1,4 +1,4 @@
-package arm64
+package machine
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 )
 
 func TestAssemblyMatchesClang(t *testing.T) {
-	var a Assembler
+	var a AArch64
 	var entry Label
 	a.Bind(&entry)
 	a.Constant(8, 65535)
@@ -57,6 +57,16 @@ func TestAssemblyMatchesClang(t *testing.T) {
 	a.IntToFloat(Double, 0, 4, false)
 	a.FloatConvert(Double)
 	a.FloatConvert(Single)
+	for _, size := range []int{1, 2, 4, 8} {
+		a.Indexed(true, size, 16, 14, 9)
+		a.Indexed(false, size, 16, 14, 9)
+	}
+	for _, w := range []int{1, 2, 4, 8} {
+		a.Field(true, w, Scratch, Extra, w*2)
+		a.Field(false, w, LHS, Extra, w*2)
+	}
+	a.Field(false, 8, 7, Extra, 128)
+	a.Field(true, 4, 9, Extra, 0)
 	a.WhenNonzero(3, &entry)
 	a.WhenZero(3, &entry)
 	a.When(Equal, &entry)
@@ -114,6 +124,24 @@ scvtf s0,x4
 ucvtf d0,x4
 fcvt d0,s0
 fcvt s0,d0
+ldrb w16,[x14,x9]
+strb w16,[x14,x9]
+ldrh w16,[x14,x9,lsl #1]
+strh w16,[x14,x9,lsl #1]
+ldr w16,[x14,x9,lsl #2]
+str w16,[x14,x9,lsl #2]
+ldr x16,[x14,x9,lsl #3]
+str x16,[x14,x9,lsl #3]
+ldrb w16,[x17,#2]
+strb w1,[x17,#2]
+ldrh w16,[x17,#4]
+strh w1,[x17,#4]
+ldr w16,[x17,#8]
+str w1,[x17,#8]
+ldr x16,[x17,#16]
+str x1,[x17,#16]
+str x7,[x17,#128]
+ldr w9,[x17]
 cbnz x3, _entry
 cbz x3, _entry
 b.eq _entry
@@ -122,8 +150,12 @@ b.ne _entry
 b _entry
 ret
 `
+	checkAssembly(t, "arm64", src, a.Bytes())
+}
+func checkAssembly(t *testing.T, arch, src string, actual []byte) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "check.o")
-	cmd := exec.Command("clang", "-arch", "arm64", "-c", "-x", "assembler", "-", "-o", path)
+	cmd := exec.Command("clang", "-arch", arch, "-c", "-x", "assembler", "-", "-o", path)
 	cmd.Stdin = strings.NewReader(src)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
@@ -137,19 +169,19 @@ ret
 	if err != nil {
 		t.Fatal(err)
 	}
-	actual := a.Bytes()
 	if !bytes.Equal(want, actual) {
 		t.Fatalf("clang %x\nemit  %x", want, actual)
 	}
 }
 func TestInvalidAssembly(t *testing.T) {
-	for _, check := range []func(*Assembler){
-		func(a *Assembler) { a.Load(0, 4096) },
-		func(a *Assembler) { a.Store(0, -1) },
-		func(a *Assembler) { a.Move(0, 18) },
-		func(a *Assembler) { a.Jump(&Label{}); a.Bytes() },
-		func(a *Assembler) { var l Label; a.Bind(&l); a.Bind(&l) },
-		func(a *Assembler) {
+	for _, check := range []func(*AArch64){
+		func(a *AArch64) { a.Load(0, 4096) },
+		func(a *AArch64) { a.Store(0, -1) },
+		func(a *AArch64) { a.Move(0, 18) },
+		func(a *AArch64) { a.Indexed(true, 3, 1, 2, 3) },
+		func(a *AArch64) { a.Jump(&Label{}); a.Bytes() },
+		func(a *AArch64) { var l Label; a.Bind(&l); a.Bind(&l) },
+		func(a *AArch64) {
 			var l Label
 			a.Bind(&l)
 			a.words = make([]uint32, 1<<18+1)
@@ -163,7 +195,7 @@ func TestInvalidAssembly(t *testing.T) {
 					t.Error("accepted invalid assembly")
 				}
 			}()
-			check(&Assembler{})
+			check(&AArch64{})
 		}()
 	}
 }

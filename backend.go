@@ -5,16 +5,16 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	arm "tygo/internal/arm64"
+	isa "tygo/internal/machine"
 )
 
 type lowering struct {
-	arm.Assembler
+	isa.Assembler
 	f         *fn
 	optimized bool
-	regs      []arm.Register
+	regs      []isa.Register
 	constants map[int]uint64
-	labels    []arm.Label
+	labels    []isa.Label
 	targets   []bool
 	resume    []bool
 }
@@ -27,7 +27,7 @@ func (f *fn) generate(tier int) artifact {
 		f = f.optimize()
 	}
 	n := len(f.ops)
-	e := lowering{f: f, optimized: tier == 1, labels: make([]arm.Label, n), targets: make([]bool, n), resume: make([]bool, n), regs: make([]arm.Register, len(f.types)), constants: map[int]uint64{}}
+	e := lowering{f: f, optimized: tier == 1, labels: make([]isa.Label, n), targets: make([]bool, n), resume: make([]bool, n), regs: make([]isa.Register, len(f.types)), constants: map[int]uint64{}}
 	for i, o := range f.ops {
 		if !f.reachable[i] {
 			continue
@@ -67,10 +67,7 @@ func (f *fn) generate(tier int) artifact {
 	return artifact{code: e.Bytes(), entries: entries}
 }
 
-func (e *lowering) allocate() {
-	f := e.f
-	ranks := make([]int, len(f.types))
-	writes := make([]int, len(f.types))
+func (f *fn) loopDepth() []int {
 	depth := make([]int, len(f.ops)+1)
 	for pc, o := range f.ops {
 		if f.reachable[pc] && o.k == "jmp" && o.d <= pc {
@@ -78,13 +75,21 @@ func (e *lowering) allocate() {
 			depth[pc+1]--
 		}
 	}
-	loops := 0
+	for pc := 1; pc < len(f.ops); pc++ {
+		depth[pc] += depth[pc-1]
+	}
+	return depth
+}
+func (e *lowering) allocate() {
+	f := e.f
+	ranks := make([]int, len(f.types))
+	writes := make([]int, len(f.types))
+	depth := f.loopDepth()
 	for pc, o := range f.ops {
-		loops += depth[pc]
 		if !f.reachable[pc] {
 			continue
 		}
-		weight := 1 << min(loops*3, 15)
+		weight := 1 << min(depth[pc]*3, 15)
 		for _, i := range o.inputs() {
 			ranks[i] += weight
 		}
@@ -101,7 +106,10 @@ func (e *lowering) allocate() {
 		}
 	}
 	slices.SortStableFunc(slots, func(a, b int) int { return cmp.Compare(ranks[b], ranks[a]) })
-	regs := []arm.Register{3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15}
+	regs := isa.Registers()
+	if f.access != nil {
+		regs = regs[:len(regs)-2]
+	}
 	for i, slot := range slots[:min(len(regs), len(slots))] {
 		e.regs[slot] = regs[i]
 	}
@@ -112,7 +120,12 @@ func (e *lowering) allocate() {
 	}
 }
 func (e *lowering) prologue(pc int) {
-	e.Move(arm.Counter, arm.LHS)
+	e.Begin()
+	e.Move(isa.Counter, isa.LHS)
+	if e.optimized && e.f.access != nil {
+		e.Move(bufferData, 2)
+		e.Move(bufferLength, 3)
+	}
 	for i, r := range e.regs {
 		if r == 0 {
 			continue
@@ -131,7 +144,7 @@ func (e *lowering) suspend(pc int) {
 			e.Store(r, i)
 		}
 	}
-	e.Constant(arm.Frame, uint64(e.f.origin(pc)))
+	e.Constant(isa.Frame, uint64(e.f.origin(pc)))
 	e.PackCounter()
 	e.Return()
 }
@@ -141,20 +154,20 @@ func (e *lowering) runtime(pc int) {
 		e.resume[pc+1] = true
 	}
 }
-func (e *lowering) read(slot int, tmp arm.Register) arm.Register {
+func (e *lowering) read(slot int, tmp isa.Register) isa.Register {
 	if r := e.regs[slot]; r != 0 {
 		return r
 	}
 	e.Load(tmp, slot)
 	return tmp
 }
-func (e *lowering) dest(slot int) arm.Register {
+func (e *lowering) dest(slot int) isa.Register {
 	if r := e.regs[slot]; r != 0 {
 		return r
 	}
-	return arm.Scratch
+	return isa.Scratch
 }
-func (e *lowering) narrow(d, x arm.Register, t string) {
+func (e *lowering) narrow(d, x isa.Register, t string) {
 	if integer(t) {
 		w, _ := strconv.Atoi(t[1:])
 		e.Extend(d, x, w, t[0] == 'i')
@@ -162,7 +175,7 @@ func (e *lowering) narrow(d, x arm.Register, t string) {
 		e.Move(d, x)
 	}
 }
-func (e *lowering) write(slot int, x arm.Register) {
+func (e *lowering) write(slot int, x isa.Register) {
 	d := e.dest(slot)
 	e.narrow(d, x, e.f.types[slot])
 	if e.regs[slot] == 0 {
@@ -170,17 +183,17 @@ func (e *lowering) write(slot int, x arm.Register) {
 	}
 }
 
-var intOps = map[opcode]arm.IntegerOp{"+": arm.Add, "-": arm.Sub, "*": arm.Mul, "&": arm.And, "|": arm.Or, "^": arm.Xor}
-var signedConditions = map[opcode]arm.Condition{"==": arm.Equal, "!=": arm.NotEqual, "<": arm.Less, ">": arm.Greater, "<=": arm.LessEqual, ">=": arm.GreaterEqual}
-var unsignedConditions = map[opcode]arm.Condition{"==": arm.Equal, "!=": arm.NotEqual, "<": arm.Below, ">": arm.Above, "<=": arm.BelowEqual, ">=": arm.Carry}
-var floatConditions = map[opcode]arm.Condition{"math==": arm.Equal, "math!=": arm.NotEqual, "math<": arm.Minus, "math>": arm.Greater, "math<=": arm.BelowEqual, "math>=": arm.GreaterEqual}
-var floatOps = map[opcode]arm.FloatOp{"math+": arm.FAdd, "math-": arm.FSub, "math*": arm.FMul, "math/": arm.FDiv}
+var intOps = map[opcode]isa.IntegerOp{"+": isa.Add, "-": isa.Sub, "*": isa.Mul, "&": isa.And, "|": isa.Or, "^": isa.Xor}
+var signedConditions = map[opcode]isa.Condition{"==": isa.Equal, "!=": isa.NotEqual, "<": isa.Less, ">": isa.Greater, "<=": isa.LessEqual, ">=": isa.GreaterEqual}
+var unsignedConditions = map[opcode]isa.Condition{"==": isa.Equal, "!=": isa.NotEqual, "<": isa.Below, ">": isa.Above, "<=": isa.BelowEqual, ">=": isa.Carry}
+var floatConditions = map[opcode]isa.Condition{"math==": isa.FEqual, "math!=": isa.FNotEqual, "math<": isa.FLess, "math>": isa.FGreater, "math<=": isa.FLessEqual, "math>=": isa.FGreaterEqual}
+var floatOps = map[opcode]isa.FloatOp{"math+": isa.FAdd, "math-": isa.FSub, "math*": isa.FMul, "math/": isa.FDiv}
 
-func precision(t string) arm.Precision {
+func precision(t string) isa.Precision {
 	if t == "f32" {
-		return arm.Single
+		return isa.Single
 	}
-	return arm.Double
+	return isa.Double
 }
 
 func (e *lowering) foldMove(pc int, o op) (op, bool) {
@@ -199,11 +212,11 @@ func (e *lowering) foldMove(pc int, o op) (op, bool) {
 	}
 	return o, false
 }
-func (e *lowering) compare(pc int, o op, c arm.Condition) bool {
+func (e *lowering) compare(pc int, o op, c isa.Condition) bool {
 	if e.optimized && pc+2 < len(e.f.ops) && !e.targets[pc+1] {
 		j := e.f.ops[pc+1]
 		if j.k == "jz" && j.a == o.d && !e.f.live[pc+2].has(o.d) && !e.f.live[j.d].has(o.d) {
-			var yes arm.Label
+			var yes isa.Label
 			e.When(c, &yes)
 			e.Jump(&e.labels[j.d])
 			e.Bind(&yes)
@@ -222,18 +235,22 @@ func (e *lowering) lower(pc int, source op) bool {
 	switch o.k {
 	case "nop":
 		return false
+	case "at", "put", "length", "readRow", "writeRow", "get", "set":
+		if !e.optimized || !e.memoryOp(pc, o) {
+			e.runtime(pc)
+		}
 	case "jmp":
 		if o.d <= pc {
-			var proceed arm.Label
+			var proceed isa.Label
 			e.Tick()
-			e.When(arm.NotEqual, &proceed)
+			e.When(isa.NotEqual, &proceed)
 			e.suspend(pc)
 			e.Bind(&proceed)
 		}
 		e.Jump(&e.labels[o.d])
 	case "jz":
-		var yes arm.Label
-		e.WhenNonzero(e.read(o.a, arm.LHS), &yes)
+		var yes isa.Label
+		e.WhenNonzero(e.read(o.a, isa.LHS), &yes)
 		e.Jump(&e.labels[o.d])
 		e.Bind(&yes)
 	case "const":
@@ -243,10 +260,10 @@ func (e *lowering) lower(pc int, source op) bool {
 			e.write(o.d, r)
 		}
 	case "mov":
-		e.write(o.d, e.read(o.a, arm.LHS))
+		e.write(o.d, e.read(o.a, isa.LHS))
 	case "pack":
 		for j, slot := range o.args {
-			e.write(o.d+j, e.read(slot, arm.LHS))
+			e.write(o.d+j, e.read(slot, isa.LHS))
 		}
 	case "return", "unreachable":
 		e.suspend(pc)
@@ -255,9 +272,9 @@ func (e *lowering) lower(pc int, source op) bool {
 			e.runtime(pc)
 			break
 		}
-		d, x := e.dest(o.d), e.read(o.a, arm.LHS)
+		d, x := e.dest(o.d), e.read(o.a, isa.LHS)
 		if integer(f.types[o.a]) {
-			e.Int(arm.Sub, d, arm.Zero, x)
+			e.Int(isa.Sub, d, isa.Zero, x)
 		} else {
 			e.FloatNegate(precision(f.types[o.a]), d, x)
 		}
@@ -268,7 +285,7 @@ func (e *lowering) lower(pc int, source op) bool {
 			e.runtime(pc)
 			break
 		}
-		x := e.read(o.a, arm.LHS)
+		x := e.read(o.a, isa.LHS)
 		if integer(out) || in == out {
 			e.write(o.d, x)
 			break
@@ -279,46 +296,43 @@ func (e *lowering) lower(pc int, source op) bool {
 			e.FloatInput(precision(in), 0, x)
 			e.FloatConvert(precision(out))
 		}
-		e.FloatResult(precision(out), arm.Scratch)
-		e.write(o.d, arm.Scratch)
+		e.FloatResult(precision(out), isa.Scratch)
+		e.write(o.d, isa.Scratch)
 	case "/", "%":
-		x, y := e.read(o.a, arm.LHS), e.read(o.b, arm.RHS)
-		var valid arm.Label
+		x, y := e.read(o.a, isa.LHS), e.read(o.b, isa.RHS)
+		var valid isa.Label
 		e.WhenNonzero(y, &valid)
 		e.runtime(pc)
 		e.Bind(&valid)
-		k := arm.SignedDivide
-		if f.types[o.a][0] == 'u' {
-			k = arm.UnsignedDivide
-		}
-		e.Int(k, arm.Scratch, x, y)
+		e.Divide(f.types[o.a][0] == 'i', x, y, o.k == "%")
 		if o.k == "%" {
-			e.Remainder(arm.Scratch, x, arm.Scratch, y)
+			e.write(o.d, isa.Extra)
+		} else {
+			e.write(o.d, isa.Scratch)
 		}
-		e.write(o.d, arm.Scratch)
 	default:
 		if k, ok := intOps[o.k]; ok {
-			x, y, d := e.read(o.a, arm.LHS), e.read(o.b, arm.RHS), e.dest(o.d)
+			x, y, d := e.read(o.a, isa.LHS), e.read(o.b, isa.RHS), e.dest(o.d)
 			e.Int(k, d, x, y)
 			e.write(o.d, d)
 		} else if c, ok := signedConditions[o.k]; ok {
-			e.Compare(e.read(o.a, arm.LHS), e.read(o.b, arm.RHS))
+			e.Compare(e.read(o.a, isa.LHS), e.read(o.b, isa.RHS))
 			if f.types[o.a][0] == 'u' {
 				c = unsignedConditions[o.k]
 			}
 			return e.compare(pc, o, c)
 		} else if strings.HasPrefix(string(o.k), "math") && o.k != "math%" && floating(f.types[o.a]) {
 			w := precision(f.types[o.a])
-			e.FloatInput(w, 0, e.read(o.a, arm.LHS))
-			e.FloatInput(w, 1, e.read(o.b, arm.RHS))
+			e.FloatInput(w, 0, e.read(o.a, isa.LHS))
+			e.FloatInput(w, 1, e.read(o.b, isa.RHS))
 			if c, ok := floatConditions[o.k]; ok {
 				e.FloatCompare(w)
 				return e.compare(pc, o, c)
 			}
 			e.Float(w, floatOps[o.k])
-			e.FloatResult(w, arm.Scratch)
-			e.write(o.d, arm.Scratch)
-		} else if !e.optimized || len(f.types) > 2048 || !e.adaptive(pc, o) {
+			e.FloatResult(w, isa.Scratch)
+			e.write(o.d, isa.Scratch)
+		} else if !e.optimized || !e.adaptive(pc, o) {
 			e.runtime(pc)
 		}
 	}

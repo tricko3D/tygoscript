@@ -1,9 +1,10 @@
 package syntax
 
 func (p *parser) block() Block {
-	p.expect("{")
+	p.openBlock()
 	block := Block{}
-	for !p.eat("}") {
+	for !p.endBlock() {
+		p.mark(newLine)
 		block = append(block, p.statement())
 		p.eat(";")
 	}
@@ -15,7 +16,7 @@ func (p *parser) simple() Stmt {
 	switch p.text() {
 	case "let", "const":
 		item := Let{StmtBase: at, Constant: p.take().Text == "const"}
-		item.Pattern = p.pattern()
+		item.Pattern = p.pattern(false)
 		if p.eat(":") {
 			item.Type = p.typ()
 		}
@@ -39,6 +40,8 @@ func (p *parser) simple() Stmt {
 }
 
 func (p *parser) statement() Stmt {
+	defer p.restore(p.depth)
+	p.nest()
 	at := StmtBase{p.here().Pos}
 	switch p.text() {
 	case "return":

@@ -72,6 +72,7 @@ type Record struct {
 type Alias struct {
 	Pos
 	Name, Access string
+	Generics     []Param
 	Type         Type
 }
 type Unit struct {
@@ -116,13 +117,14 @@ type Member struct {
 type Index struct {
 	ExprBase
 	Object, Key Expr
+	Optional    bool
 }
 type Call struct {
 	ExprBase
-	Target Expr
-	Types  []Type
-	Args   []Expr
-	New    bool
+	Target        Expr
+	Types         []Type
+	Args          []Expr
+	New, Optional bool
 }
 type Lambda struct {
 	ExprBase
@@ -130,6 +132,7 @@ type Lambda struct {
 }
 type Pattern struct {
 	Pos
+	As     Type
 	Name   string
 	Inner  *Pattern
 	Fields []PatternField
@@ -181,7 +184,8 @@ type Assign struct {
 }
 type Return struct {
 	StmtBase
-	Value Expr
+	Value    Expr
+	Implicit bool
 }
 type If struct {
 	StmtBase

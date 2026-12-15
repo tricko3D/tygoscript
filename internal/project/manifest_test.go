@@ -47,6 +47,8 @@ members = ["demo"]
 func TestMalformedManifest(t *testing.T) {
 	header := "[package]\nname='app'\nversion='1.0.0'\n"
 	for _, extra := range []string{
+		"[dependencies.x]\npath='a'\nversion=''", "[dependencies.x]\ngit='repo'\nrev='  '",
+		"[dependencies.x]\npath=''\ngit='url'",
 		"name='dup'", "version='01.0.0'", "[package]", "[dependencies]\nx={path='y',path='z'}", "[workspace]\nmembers=[1,2]", "[workspace]\nmembers=['a' 'b']",
 		"[dependencies.foo]\npath='a'\ngit='b'", "[dependencies]\nx={path='a',}", "[features]\nmode=true", "[dependencies.x]\npath=true",
 		"[features]\na='\\'\n[b]", "[dependencies]\nx={path='y'}\nx.rev='test'", "sources=[\"\\x20\"]", "badkey='v'", "[wrong]", "[workspace]\nmembers=[] # bad\x00",

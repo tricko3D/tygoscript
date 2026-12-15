@@ -1,0 +1,50 @@
+startup verification prepare: hits=0 misses=161
+startup verification off: hits=0 misses=161
+startup verification cold: hits=0 misses=161
+startup verification warm: hits=161 misses=0
+startup source_bytes=59276 bundle_bytes=167200
+helper verification 0: hits=0 misses=2
+helper verification 1: hits=0 misses=1
+helper verification auto: hits=0 misses=4
+adaptive verification 1: hits=0 misses=1
+adaptive verification 0: hits=0 misses=1
+adaptive verification auto: hits=0 misses=2
+array verification auto: hits=0 misses=2
+array verification 0: hits=0 misses=1
+array verification 1: hits=0 misses=1
+aliased verification 1: hits=0 misses=1
+aliased verification 0: hits=0 misses=1
+aliased verification auto: hits=0 misses=2
+published verification 0: hits=0 misses=3
+published verification 1: hits=0 misses=2
+published verification auto: hits=0 misses=5
+interface verification 1: hits=0 misses=3
+interface verification 0: hits=0 misses=3
+interface verification auto: hits=0 misses=5
+object verification auto: hits=0 misses=2
+object verification 0: hits=0 misses=1
+object verification 1: hits=0 misses=1
+adaptive   0     n=20 median= 461.511 ms  MAD=  4.913 ms
+adaptive   1     n=20 median=  10.493 ms  MAD=  1.222 ms
+adaptive   auto  n=20 median=  10.882 ms  MAD=  1.103 ms
+aliased    0     n=20 median=  11.943 ms  MAD=  0.824 ms
+aliased    1     n=20 median=   8.896 ms  MAD=  0.499 ms
+aliased    auto  n=20 median=   9.188 ms  MAD=  0.451 ms
+array      0     n=20 median= 178.232 ms  MAD=  3.230 ms
+array      1     n=20 median=  13.273 ms  MAD=  1.427 ms
+array      auto  n=20 median=  13.960 ms  MAD=  1.504 ms
+helper     0     n=20 median= 327.351 ms  MAD=  3.578 ms
+helper     1     n=20 median=  10.209 ms  MAD=  1.245 ms
+helper     auto  n=20 median=  10.479 ms  MAD=  1.097 ms
+interface  0     n=20 median= 701.657 ms  MAD=  9.020 ms
+interface  1     n=20 median= 436.503 ms  MAD=  9.423 ms
+interface  auto  n=20 median= 426.900 ms  MAD=  5.920 ms
+object     0     n=20 median=  11.165 ms  MAD=  0.207 ms
+object     1     n=20 median=   8.569 ms  MAD=  0.164 ms
+object     auto  n=20 median=   8.849 ms  MAD=  0.153 ms
+published  0     n=20 median= 711.738 ms  MAD= 12.427 ms
+published  1     n=20 median=  11.238 ms  MAD=  0.961 ms
+published  auto  n=20 median=   9.843 ms  MAD=  0.546 ms
+startup    cold  n=20 median=  42.478 ms  MAD=  0.496 ms
+startup    off   n=20 median=  41.260 ms  MAD=  0.458 ms
+startup    warm  n=20 median=  28.516 ms  MAD=  0.217 ms
